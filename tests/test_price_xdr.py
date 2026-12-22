@@ -101,6 +101,27 @@ class PriceCodecTests(unittest.TestCase):
                 with self.assertRaisesRegex(xdr_codec.XdrCodecError, "trailing bytes"):
                     price_xdr.decode_price_xdr(raw + extra)
 
+    def test_truncated_stream_is_rejected_by_streaming_decoder(self) -> None:
+        raw = base64.b64decode(ORACLE_VECTORS["min_max"][1], validate=True)
+        for end in range(len(raw)):
+            with self.subTest(truncated_at=end):
+                reader = xdr_codec.XdrReader(raw[:end])
+                with self.assertRaisesRegex(xdr_codec.XdrCodecError, "truncated input"):
+                    price_xdr.decode_price(reader)
+
+    def test_int_subclass_fields_are_rejected(self) -> None:
+        class IntSubclass(int):
+            pass
+
+        for field in ("n", "d"):
+            with self.subTest(field=field):
+                fields = {"n": 1, "d": 2}
+                fields[field] = IntSubclass(1)
+                writer = xdr_codec.XdrWriter()
+                with self.assertRaisesRegex(price_xdr.PriceCodecError, "int32 integer"):
+                    price_xdr.encode_price(writer, price_xdr.Price(**fields))
+                self.assertEqual(writer.to_bytes(), b"")
+
     def test_standalone_decoder_requires_bytes(self) -> None:
         for wrong in (None, 0, "AAAAAAAAAAA=", bytearray(8)):
             with self.subTest(type=type(wrong).__name__):

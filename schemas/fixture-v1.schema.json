@@ -270,6 +270,14 @@
                 {
                   "if": { "properties": { "kind": { "const": "field-one-of" } } },
                   "then": { "required": ["values"] }
+                },
+                {
+                  "if": { "properties": { "kind": { "const": "field-equals" } } },
+                  "then": { "required": ["value"] }
+                },
+                {
+                  "if": { "properties": { "kind": { "const": "field-type" } } },
+                  "then": { "required": ["expected_type"] }
                 }
               ]
             }
@@ -349,7 +357,9 @@
                 {
                   "if": {
                     "properties": {
-                      "kind": { "enum": ["u32", "i32", "u64", "i64"] }
+                      "kind": {
+                        "enum": ["u32", "i32", "u64", "i64", "duration", "timepoint"]
+                      }
                     },
                     "required": ["kind"]
                   },

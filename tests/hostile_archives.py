@@ -301,6 +301,39 @@ def _case_hardlink(directory: Path) -> Path:
     return _with_entries(directory, "hard-link-entry.tar.gz", entries)
 
 
+def _case_symlink_escape(directory: Path) -> Path:
+    entries = base_entries()
+    entries.append(
+        (
+            tar_info(
+                "xdr/escape.toml",
+                typeflag=tarfile.SYMTYPE,
+                linkname="../../outside.toml",
+            ),
+            None,
+        )
+    )
+    return _with_entries(directory, "symlink-escape.tar.gz", entries)
+
+
+def _case_hardlink_entry(directory: Path) -> Path:
+    entries = base_entries()
+    entries.append(
+        (
+            tar_info("xdr/link.toml", typeflag=tarfile.LNKTYPE, linkname="registry.json"),
+            None,
+        )
+    )
+    return _with_entries(directory, "hardlink-entry.tar.gz", entries)
+
+
+def _case_duplicate_member(directory: Path) -> Path:
+    entries = base_entries()
+    name = next(member.name for member, _ in entries if member.name.endswith(".toml"))
+    entries.append((tar_info(name, 5), b"extra"))
+    return _with_entries(directory, "duplicate-member.tar.gz", entries)
+
+
 def _case_setuid(directory: Path) -> Path:
     entries = base_entries()
     entries.append((tar_info("xdr/setuid.toml", 5, mode=0o4755), b"extra"))
@@ -574,6 +607,33 @@ CASES: tuple[HostileCase, ...] = (
         note="only regular files and directories are allowed.",
     ),
     HostileCase(
+        name="symlink-escape",
+        description="a symbolic link whose target escapes the archive root",
+        clauses=("CF-06 section 6",),
+        classification=REJECTED,
+        exit_code=EXIT_INVALID,
+        build=_case_symlink_escape,
+        note="a relative symlink target that escapes the archive is refused.",
+    ),
+    HostileCase(
+        name="hardlink-entry",
+        description="a hard link to another member",
+        clauses=("CF-06 section 6",),
+        classification=REJECTED,
+        exit_code=EXIT_INVALID,
+        build=_case_hardlink_entry,
+        note="only regular files and directories are allowed.",
+    ),
+    HostileCase(
+        name="duplicate-member",
+        description="a fixture member repeated later in the archive",
+        clauses=("CF-06 section 6",),
+        classification=REJECTED,
+        exit_code=EXIT_INVALID,
+        build=_case_duplicate_member,
+        note="a repeated member path is refused.",
+    ),
+    HostileCase(
         name="setuid-bit",
         description="a member whose mode sets the setuid bit",
         clauses=("CF-06 section 6",),
@@ -772,4 +832,7 @@ REQUIRED_SHAPES = (
     "trailing-bytes",
     "nul-in-ustar-name",
     "extra-",
+    "symlink-escape",
+    "hardlink-entry",
+    "duplicate-member",
 )

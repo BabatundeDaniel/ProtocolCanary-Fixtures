@@ -281,6 +281,78 @@ class MinimalFixtureSchemaTests(unittest.TestCase):
         self.assertTrue(any("unknown property 'surprise'" in problem for problem in problems))
 
 
+class FixtureSchemaConstraintTests(unittest.TestCase):
+    """Issue #749 and #750: nested per-kind constraints in fixture-v1."""
+
+    BASE = {
+        "id": "p28-schema-constraint",
+        "protocol": 28,
+        "category": "cap-0083",
+        "description": "schema constraint fixture",
+        "source_reference": "CAP-0083",
+    }
+
+    def full_schema_errors(self, fixture: dict) -> list[str]:
+        return jsonschema_lite.validate(fixture, load_fixture_schema())
+
+    def soroban_fixture(self, *args: dict) -> dict:
+        return dict(
+            self.BASE,
+            surface="soroban",
+            source_account="G" + "A" * 55,
+            contract_id="C" + "A" * 55,
+            function="name",
+            sequence_number=1,
+            expect={"kind": "simulation-success"},
+            args=list(args),
+        )
+
+    def rpc_fixture(self, assertions: list[dict]) -> dict:
+        return dict(
+            self.BASE,
+            surface="rpc",
+            method="get-network",
+            **{"assert": assertions},
+        )
+
+    def test_duration_and_timepoint_accept_integers(self) -> None:
+        for kind in ("duration", "timepoint"):
+            with self.subTest(kind=kind):
+                fixture = self.soroban_fixture({"kind": kind, "value": 42})
+                self.assertEqual(self.full_schema_errors(fixture), [])
+
+    def test_duration_and_timepoint_reject_non_integers(self) -> None:
+        for kind in ("duration", "timepoint"):
+            for bad in ("42", 1.5, True, None, [42]):
+                with self.subTest(kind=kind, value=bad):
+                    fixture = self.soroban_fixture({"kind": kind, "value": bad})
+                    problems = self.full_schema_errors(fixture)
+                    self.assertTrue(problems)
+                    self.assertTrue(any("args" in problem for problem in problems), problems)
+
+    def test_field_equals_requires_value(self) -> None:
+        valid = self.rpc_fixture(
+            [{"kind": "field-equals", "field": "passphrase", "value": "test"}]
+        )
+        self.assertEqual(self.full_schema_errors(valid), [])
+        problems = self.full_schema_errors(
+            self.rpc_fixture([{"kind": "field-equals", "field": "passphrase"}])
+        )
+        self.assertTrue(problems)
+        self.assertTrue(any("value" in problem for problem in problems), problems)
+
+    def test_field_type_requires_expected_type(self) -> None:
+        valid = self.rpc_fixture(
+            [{"kind": "field-type", "field": "passphrase", "expected_type": "string"}]
+        )
+        self.assertEqual(self.full_schema_errors(valid), [])
+        problems = self.full_schema_errors(
+            self.rpc_fixture([{"kind": "field-type", "field": "passphrase"}])
+        )
+        self.assertTrue(problems)
+        self.assertTrue(any("expected_type" in problem for problem in problems), problems)
+
+
 class SchemaValidationTests(unittest.TestCase):
     def test_validates_passing_run(self) -> None:
         """Real output from a passing run conforms to the schema."""

@@ -1,0 +1,4 @@
+- Add truncated-stream and int-subclass rejection tests for the Price codec in `tests/test_price_xdr.py` (#747).
+- Add symlink-escape, hardlink-entry and duplicate-member cases to the hostile-archive corpus (#748).
+- Require integer values for `duration` and `timepoint` Soroban arguments in `schemas/fixture-v1.schema.json` (#749).
+- Require `value` for `field-equals` and `expected_type` for `field-type` RPC assertions in `schemas/fixture-v1.schema.json` (#750).
