@@ -52,7 +52,7 @@ python3 tools/validate/validate.py
 
 Expected output:
 ```
-OK: 95 fixture file(s) valid across 4 root(s)
+OK: <N> fixture file(s) valid across <M> root(s)
 ```
 
 ### Step 2.2: Repository test suite
