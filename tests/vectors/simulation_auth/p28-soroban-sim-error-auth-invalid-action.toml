@@ -1,0 +1,87 @@
+# STAGED FIXTURE -- NOT PART OF THE SHIPPED PROTOCOL-28 PACK. DO NOT MOVE INTO
+# protocol-28/ UNTIL canary-soroban CAN REQUEST `authMode = "enforce"`.
+#
+# What this tests. Invoking a function that calls `require_auth` for an address
+# that has authorized nothing must fail with an auth-subsystem host error. The
+# call is SEP-41 `transfer(from, to, amount)` on the testnet Stellar Asset
+# Contract for native XLM
+# (CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC). `from` is the
+# strkey of SHA-256("protocol-canary-nonexistent-contract"), the same address
+# p28-soroban-sim-error-missing-contract uses, and the operation's `auth` vector
+# is empty, so nothing authorizes the transfer.
+#
+# Why it matters. Missing authorization is the failure a wallet or SDK causes
+# when it drops or mis-encodes a SorobanAuthorizationEntry. It must be reported
+# as a typed host error in `result.error`, not as a success.
+#
+# Why it is staged. Only enforcing simulation reports this error. With no
+# authorization entries, simulateTransaction defaults to `authMode = "record"`,
+# which records the missing entry and succeeds. canary-soroban always sends an
+# empty `auth` vector and no `authMode`, and the fixture contract has no key for
+# either (read at StellarCanary/Protocol-Canary commit
+# 699ada088dbc2164578d612f95ccd75e64dd371b). In protocol-28/soroban/ this file
+# would pass tools/validate/validate.py and then fail in the engine, because the
+# simulation would succeed.
+#
+# Where the expectation comes from. Observed, not guessed. On 2026-12-22 UTC,
+# simulateTransaction against https://soroban-testnet.stellar.org with
+# `authMode = "enforce"` returned in `result.error`:
+#   HostError: Error(Auth, InvalidAction)
+# with diagnostic event "Unauthorized function call for address". That pair is
+# SCE_AUTH (=9) and SCEC_INVALID_ACTION (=6) in Stellar-contract.x, and
+# source_reference is the soroban-env-host v28.0.2 code that raises it.
+# message_contains pins only the stable `Error(<type>, <code>)` form.
+#
+# Controls, same day and endpoint. The identical envelope succeeded with
+# `authMode` omitted and with `authMode = "record"`, so the mode is the only
+# difference. `name()` with `authMode = "enforce"` also succeeded, returning
+# "native", so enforcing mode does not reject every call.
+#
+# Deterministic. The host rejects the call at `require_auth`, before it reads
+# any balance. Nothing was signed or submitted, and the amount is zero. The
+# endpoint reported protocolVersion 30 while this pack targets protocol 28; see
+# docs/protocol-28.md#live-networks-that-report-a-newer-protocol.
+#
+# [staged_request] and [staged_observation] are staging artifacts, not part of
+# the fixture contract. tests/test_sim_error_fixtures.py removes them and runs
+# the real validator on what remains. Delete them on promotion.
+
+id = "p28-soroban-sim-error-auth-invalid-action"
+protocol = 28
+surface = "soroban"
+category = "simulation-error"
+description = "simulateTransaction in enforcing auth mode fails with host error Error(Auth, InvalidAction) when SEP-41 transfer() has no authorization entry for its from address"
+source_reference = "https://github.com/stellar/rs-soroban-env/blob/5061e9c40ce6fc74ade9b9b3b49465b0cf7fdccb/soroban-env-host/src/auth.rs"
+
+source_account = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
+contract_id = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+function = "transfer"
+sequence_number = 1
+
+[[args]]
+kind = "address"
+value = "CBKPSY6IA5QBMJP5FKMKSSCGQQ6NAIQ4RX3HETMJFJ4VQUKEJTKG2ZSM"
+
+[[args]]
+kind = "address"
+value = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+
+[[args]]
+kind = "i128"
+value = "0"
+
+[expect]
+kind = "simulation-error"
+message_contains = "Error(Auth, InvalidAction)"
+
+[staged_request]
+auth_mode = "enforce"
+transaction = "AAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGQAAAAAAAAAAQAAAAAAAAAAAAAAAQAAAAAAAAAYAAAAAAAAAAHXkotywnA8z+r365/0701QSlWouXn8m0UOoshCtNHOYQAAAAh0cmFuc2ZlcgAAAAMAAAASAAAAAVT5Y8gHYBYl/SqYqUhGhDzQIhyN9nJNiSp5WFFETNRtAAAAEgAAAAHXkotywnA8z+r365/0701QSlWouXn8m0UOoshCtNHOYQAAAAoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+
+[staged_observation]
+observed_utc = "2026-12-22"
+rpc_endpoint = "https://soroban-testnet.stellar.org"
+latest_ledger = 6385847
+endpoint_protocol_version = 30
+error = "HostError: Error(Auth, InvalidAction)"
+error_event = "AAAAAAAAAAAAAAAB15KLcsJwPM/q9+uf9O9NUEpVqLl5/JtFDqLIQrTRzmEAAAACAAAAAAAAAAIAAAAPAAAABWVycm9yAAAAAAAAAgAAAAkAAAAGAAAAEAAAAAEAAAACAAAADgAAACZVbmF1dGhvcml6ZWQgZnVuY3Rpb24gY2FsbCBmb3IgYWRkcmVzcwAAAAAAEgAAAAFU+WPIB2AWJf0qmKlIRoQ80CIcjfZyTYkqeVhRREzUbQ=="
