@@ -37,15 +37,28 @@ import json
 import re
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tests import scval_xdr, xdr_codec  # noqa: E402
+
 VALIDATE_PATH = REPO_ROOT / "tools" / "validate" / "validate.py"
 PACK = REPO_ROOT / "protocol-28"
 SOROBAN_DIR = PACK / "soroban"
 STAGED_DIR = REPO_ROOT / "tests" / "vectors" / "resource_estimation"
 BUDGET_EXCEEDED_VECTOR_PATH = STAGED_DIR / "p28-soroban-sim-error-budget-exceeded.json"
+AUTH_FIXTURE_PATH = (
+    REPO_ROOT
+    / "tests"
+    / "vectors"
+    / "simulation_auth"
+    / "p28-soroban-sim-error-auth-invalid-action.toml"
+)
 
 _spec = importlib.util.spec_from_file_location("validate", VALIDATE_PATH)
 validate = importlib.util.module_from_spec(_spec)
@@ -447,6 +460,108 @@ class StagedBudgetExceededVectorTests(unittest.TestCase):
         self.assertEqual(sorted(self.vector["expect"]), ["kind", "message_contains"])
         for field in ("consumed_instructions", "consumed_memory_bytes"):
             self.assertNotIn(field, self.vector["expect"])
+
+
+class StagedAuthFailureFixtureTests(unittest.TestCase):
+    """The staged authorization-failure fixture (issue #729).
+
+    ``Error(Auth, InvalidAction)`` was observed live, but only with
+    ``authMode = "enforce"``, which canary-soroban cannot request. In the
+    default recording mode the same call succeeds, so shipping the fixture
+    would break the pack for its consumer. It is staged and verified here.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.text = AUTH_FIXTURE_PATH.read_text(encoding="utf-8")
+        cls.fixture = tomllib.loads(cls.text)
+        cls.observation = cls.fixture["staged_observation"]
+        # The staging tables come last, so what precedes them is the fixture.
+        cls.body = cls.text.partition("\n[staged_request]\n")[0] + "\n"
+
+    def validation_errors(self, contents: str) -> list[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / AUTH_FIXTURE_PATH.name).write_text(contents, encoding="utf-8")
+            return validate.validate_directory(root).errors
+
+    def invocation(self) -> tuple[bytes, xdr_codec.TransactionEnvelope]:
+        raw = base64.b64decode(self.fixture["staged_request"]["transaction"], validate=True)
+        return raw, xdr_codec.decode_transaction_envelope(raw)
+
+    def test_body_passes_the_shipped_validator(self) -> None:
+        self.assertEqual(self.validation_errors(self.body), [])
+
+    def test_validator_rejects_the_staging_tables(self) -> None:
+        # The staged file must not be accepted as it stands: a plain move into
+        # protocol-28/ has to fail until the promotion steps are done.
+        errors = self.validation_errors(self.text)
+        self.assertTrue(any("staged_request" in e for e in errors), errors)
+
+    def test_fixture_is_not_in_a_shipped_pack(self) -> None:
+        for pack in REPO_ROOT.glob("protocol-*"):
+            self.assertEqual(list(pack.rglob(AUTH_FIXTURE_PATH.name)), [])
+
+    def test_error_is_the_observed_auth_pair(self) -> None:
+        needle = self.fixture["expect"]["message_contains"]
+        self.assertEqual(self.observation["error"], f"HostError: {needle}")
+        match = ERROR_PATTERN.match(needle)
+        self.assertIsNotNone(match, needle)
+        self.assertEqual(
+            match.groups(),
+            (
+                rendered_error_name("SCE_AUTH", "SCE_"),
+                rendered_error_name("SCEC_INVALID_ACTION", "SCEC_"),
+            ),
+        )
+
+    def test_diagnostic_event_carries_the_same_error(self) -> None:
+        event = base64.b64decode(self.observation["error_event"], validate=True)
+        words = (scval_xdr.SCV_ERROR, scval_xdr.SCE_AUTH, scval_xdr.SCEC_INVALID_ACTION)
+        self.assertIn(b"".join(word.to_bytes(4, "big") for word in words), event)
+        self.assertIn(b"Unauthorized function call for address", event)
+        # The address the host names is the unauthorized `from`.
+        sender = strkey_contract_payload(self.fixture["args"][0]["value"])
+        self.assertTrue(event.endswith(sender))
+
+    def test_recorded_envelope_matches_the_fixture(self) -> None:
+        raw, envelope = self.invocation()
+        self.assertEqual(xdr_codec.encode_transaction_envelope(envelope), raw)
+        tx = envelope.v1.tx
+        self.assertEqual(self.fixture["source_account"], ZERO_ACCOUNT)
+        self.assertEqual(tx.source_account.ed25519, bytes(32))
+        self.assertEqual(tx.seq_num, self.fixture["sequence_number"])
+        self.assertEqual(len(tx.operations), 1)
+        call = tx.operations[0].body.invoke_host_function.host_function.invoke_contract
+        self.assertEqual(
+            call.contract_address.contract_id,
+            strkey_contract_payload(self.fixture["contract_id"]),
+        )
+        self.assertEqual(call.function_name, self.fixture["function"])
+        sender, recipient, amount = self.fixture["args"]
+        self.assertEqual(
+            [arg["kind"] for arg in self.fixture["args"]], ["address", "address", "i128"]
+        )
+        contract_address = (18).to_bytes(4, "big") + (1).to_bytes(4, "big")
+        expected = [
+            contract_address + strkey_contract_payload(sender["value"]),
+            contract_address + strkey_contract_payload(recipient["value"]),
+            (10).to_bytes(4, "big") + int(amount["value"]).to_bytes(16, "big", signed=True),
+        ]
+        self.assertIn(len(expected).to_bytes(4, "big") + b"".join(expected), raw)
+
+    def test_request_enforces_auth_and_supplies_none(self) -> None:
+        # These two facts together are what makes the call fail.
+        self.assertEqual(self.fixture["staged_request"]["auth_mode"], "enforce")
+        _raw, envelope = self.invocation()
+        self.assertEqual(envelope.v1.signatures, [])
+        self.assertEqual(envelope.v1.tx.operations[0].body.invoke_host_function.auth, [])
+
+    def test_only_reserved_or_deliberately_absent_contracts_are_used(self) -> None:
+        self.assertEqual(self.fixture["contract_id"], NATIVE_SAC)
+        self.assertEqual(self.fixture["args"][0]["value"], NONEXISTENT_CONTRACT)
+        self.assertEqual(self.fixture["args"][1]["value"], NATIVE_SAC)
+        self.assertEqual(self.fixture["args"][2]["value"], "0")
 
 
 class DeterminismTests(unittest.TestCase):
