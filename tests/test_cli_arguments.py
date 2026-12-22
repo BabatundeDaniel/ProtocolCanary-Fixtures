@@ -109,6 +109,24 @@ class CheckSourceLinksArgumentTests(unittest.TestCase):
         self.assertIn("usage:", result.stderr)
         self.assertEqual(result.stdout, "")
 
+    def test_invalid_timeout_exits_2_at_argument_parsing(self) -> None:
+        for value in ("0", "-1", "nan", "inf", "-inf", "abc"):
+            with self.subTest(value=value):
+                result = self.run_cli("--timeout", value)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("usage:", result.stderr)
+                self.assertIn("--timeout", result.stderr)
+                self.assertEqual(result.stdout, "")
+
+    def test_invalid_max_redirects_exits_2_at_argument_parsing(self) -> None:
+        for value in ("-1", "-10", "abc", "1.5"):
+            with self.subTest(value=value):
+                result = self.run_cli("--max-redirects", value)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("usage:", result.stderr)
+                self.assertIn("--max-redirects", result.stderr)
+                self.assertEqual(result.stdout, "")
+
 
 if __name__ == "__main__":
     unittest.main()

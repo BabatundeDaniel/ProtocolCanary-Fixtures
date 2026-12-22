@@ -1,0 +1,3 @@
+- Raise `SchemaError` with the schema path for malformed constraint values in `tools/validate/jsonschema_lite.py`, instead of a raw `TypeError` (#796).
+- Handle empty JSON Pointer segments, array indices, and `$ref` cycles in `tools/validate/jsonschema_lite.py` (#795).
+- Validate `--timeout` and `--max-redirects` bounds at argument parsing in `tools/validate/check_source_links.py`, so invalid values exit with status 2 (#794).

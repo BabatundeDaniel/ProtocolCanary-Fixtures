@@ -679,7 +679,8 @@ individual directories or fixture files, and customize timeouts or redirect boun
 # Check a specific protocol pack:
 python3 tools/validate/check_source_links.py protocol-28
 
-# Adjust timeout and redirect bounds:
+# Adjust timeout and redirect bounds (timeout must be finite and > 0;
+# max-redirects must be >= 0; invalid values exit with status 2):
 python3 tools/validate/check_source_links.py --timeout 15 --max-redirects 10
 
 # Write the markdown report to a file (like $GITHUB_STEP_SUMMARY):
