@@ -245,8 +245,7 @@ def scan_pack(root: Path) -> dict[str, bytes]:
         size = file_path.stat().st_size
         if size > MAX_FILE_BYTES:
             raise PackError(
-                f"{path} is {size} bytes, over the {MAX_FILE_BYTES} byte "
-                "limit for one pack file"
+                f"{path} is {size} bytes, over the {MAX_FILE_BYTES} byte limit for one pack file"
             )
         with file_path.open("rb") as handle:
             data = handle.read(MAX_FILE_BYTES + 1)

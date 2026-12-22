@@ -1,0 +1,4 @@
+- Check XDR conditional `if`/`then` blocks inside `xdr.allOf` in `tools/validate/schema_sync.py` (#797).
+- Verify `soroban.expect` fields and closed key sets in `schema_sync.py` (#798).
+- Report missing or malformed schema JSON in `schema_sync.py` with exit code 2 instead of a traceback (#799).
+- Read and count only pack files (`*.toml` fixtures and referenced payloads) in `tools/registry/generate.py`, while still validating all paths for safety (#800).

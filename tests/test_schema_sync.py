@@ -102,9 +102,7 @@ class XdrAllOfConditionalTests(unittest.TestCase):
         conditional = {"if": xdr.pop("if"), "then": xdr.pop("then")}
         xdr["allOf"] = [conditional]
 
-        self.assertEqual(
-            schema_sync.check_sync(schema, schema_sync.load_validator()), []
-        )
+        self.assertEqual(schema_sync.check_sync(schema, schema_sync.load_validator()), [])
 
     def test_conditional_drift_inside_xdr_allof_is_reported(self) -> None:
         schema = copy.deepcopy(schema_sync.load_schema())
@@ -317,14 +315,18 @@ class SchemaLoadErrorTests(unittest.TestCase):
         stdout, stderr = io.StringIO(), io.StringIO()
         patches = []
         if load_schema is not None:
-            patches.append(unittest.mock.patch.object(schema_sync, "load_schema", side_effect=load_schema))
+            patches.append(
+                unittest.mock.patch.object(schema_sync, "load_schema", side_effect=load_schema)
+            )
         if load_registry_schema is not None:
             patches.append(
                 unittest.mock.patch.object(
                     schema_sync, "load_registry_schema", side_effect=load_registry_schema
                 )
             )
-        patches.append(unittest.mock.patch.object(schema_sync, "load_validator", return_value=object()))
+        patches.append(
+            unittest.mock.patch.object(schema_sync, "load_validator", return_value=object())
+        )
         with contextlib.ExitStack() as stack:
             for patch in patches:
                 stack.enter_context(patch)
