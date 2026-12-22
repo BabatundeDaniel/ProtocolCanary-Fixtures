@@ -1,0 +1,54 @@
+# Protocol 30 / CAP-84: a ContractExecutable::ExternalRef whose executable_owner
+# is a muxed-contract address with id = zero, the lowest uint64.
+#
+# What this tests: CAP-84 adds SC_ADDRESS_TYPE_MUXED_CONTRACT = 5 with the body
+# MuxedContract { uint64 id; ContractID contractId; }. This fixture carries that
+# address as ContractExecutableExternalRef.executable_owner inside a
+# ContractExecutable::ExternalRef, not as a standalone ScVal or LedgerEntry.
+# The enclosing discriminants are CONTRACT_EXECUTABLE_EXTERNAL_REF (2) and
+# SC_ADDRESS_TYPE_MUXED_CONTRACT (5).
+#
+# Why it matters: the muxed-contract arm is 8 bytes longer than the plain
+# contract arm, and the tag string follows the owner. A decoder that handles
+# the arm only in ScVal rejects or misreads the ExternalRef layout. id zero is
+# eight zero bytes next to a non-zero contract ID, so a decoder that reads the
+# contract ID first, or skips the id, returns visibly wrong fields.
+#
+# Expected result: kind = "roundtrip"; decoding and re-encoding must reproduce
+# value_base64 exactly. The wire layout follows the generated XDR types pinned
+# to stellar/rs-stellar-xdr tag v30.0.0:
+#
+#   ContractExecutable::ExternalRef(ContractExecutableExternalRef {
+#       executable_owner: ScAddress::MuxedContract(MuxedContract {
+#           id: 0,
+#           contract_id: ContractId(Hash([0x22; 32])),
+#       }),
+#       tag: "fleet-v1",
+#   })
+#
+# The bytes are deterministic synthetic sentinels, checked with the
+# independent Python codec in tests/xdr_codec.py and asserted by
+# tests/test_protocol30_cap84_external_ref.py.
+# Deterministic: no randomness, clock or network input.
+#
+# This vector proves XDR layout only, not live-ledger occurrence, host
+# acceptance, deployed contract state, or complete Protocol 30 compatibility.
+#
+# CAP-84: https://github.com/stellar/stellar-protocol/blob/1ae39233055a0fb94bb737650a39ede8d77d924c/core/cap-0084.md
+# Generated XDR types:
+# https://github.com/stellar/rs-stellar-xdr/blob/v30.0.0/src/generated/contract_executable.rs
+# https://github.com/stellar/rs-stellar-xdr/blob/v30.0.0/src/generated/contract_executable_external_ref.rs
+# https://github.com/stellar/rs-stellar-xdr/blob/v30.0.0/src/generated/contract_executable_type.rs
+# https://github.com/stellar/rs-stellar-xdr/blob/v30.0.0/src/generated/sc_address.rs
+# https://github.com/stellar/rs-stellar-xdr/blob/v30.0.0/src/generated/muxed_contract.rs
+
+id = "p30-xdr-cap0084-contract-executable-external-ref-muxed-owner-id-zero"
+protocol = 30
+surface = "xdr"
+category = "cap-0084"
+description = "A CAP-84 ContractExecutable::ExternalRef whose muxed-contract owner has id 0 round-trips byte-for-byte"
+source_reference = "https://github.com/stellar/stellar-protocol/blob/1ae39233055a0fb94bb737650a39ede8d77d924c/core/cap-0084.md"
+
+type = "ContractExecutable"
+kind = "roundtrip"
+value_base64 = "AAAAAgAAAAUAAAAAAAAAACIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiAAAACGZsZWV0LXYx"

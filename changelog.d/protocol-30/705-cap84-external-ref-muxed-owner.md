@@ -1,0 +1,1 @@
+- Add two synthetic Protocol 30 `ContractExecutable` fixtures whose `ExternalRef` owner is a CAP-84 muxed-contract address with ID 0 and `u64::MAX`, cover the exact wire layout and roundtrip through both codec interfaces, and require the pack-wide XDR check to execute them (#705).

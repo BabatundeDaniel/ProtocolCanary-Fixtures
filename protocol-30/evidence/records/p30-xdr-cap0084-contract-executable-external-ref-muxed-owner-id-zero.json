@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p30-xdr-cap0084-contract-executable-external-ref-muxed-owner-id-zero",
+  "fixtureSha256": "17393fd355fc7c1f79f5402e7949ecdd25a65b49e818bb0c35d4037884e7e358",
+  "method": "structural",
+  "checkedAt": "2026-12-22T22:31:42Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "a344865a5630f84a5193f3d7934c48ba4f372147"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}
