@@ -188,16 +188,20 @@ def _is_link_like(entry: os.DirEntry) -> bool:
 
 
 def scan_pack(root: Path) -> dict[str, bytes]:
-    """Return ``{pack-relative path: raw bytes}`` for every regular file.
+    """Return ``{pack-relative path: raw bytes}`` for every pack file.
+
+    A pack file is a ``*.toml`` fixture or a regular file a fixture names in
+    ``input_file`` or ``expected_file`` (CF-02 section 2). Other files are
+    still walked for path, link and case-collision safety, but they are never
+    read into memory or counted toward the extraction limits.
 
     ``.git`` is skipped. Any symbolic link, junction or special file under
     the root makes the pack invalid, so nothing outside the root is ever read.
     """
     if not root.is_dir():
         raise PackError(f"{root} is not a directory")
-    files: dict[str, bytes] = {}
+    regular: dict[str, Path] = {}
     folded: dict[str, str] = {}
-    total = 0
     stack: list[tuple[Path, str]] = [(root, "")]
     while stack:
         directory, prefix = stack.pop()
@@ -223,20 +227,65 @@ def scan_pack(root: Path) -> dict[str, bytes]:
             if entry.is_dir(follow_symlinks=False):
                 stack.append((Path(entry.path), rel + "/"))
             elif entry.is_file(follow_symlinks=False):
-                if len(files) >= MAX_FILES:
-                    raise PackError(f"the pack has more than {MAX_FILES} files")
-                data = Path(entry.path).read_bytes()
-                if len(data) > MAX_FILE_BYTES:
-                    raise PackError(
-                        f"{rel} is {len(data)} bytes, over the {MAX_FILE_BYTES} byte "
-                        "limit for one pack file"
-                    )
-                total += len(data)
-                if total > MAX_TOTAL_BYTES:
-                    raise PackError(f"the pack is over {MAX_TOTAL_BYTES} bytes in total")
-                files[rel] = data
+                regular[rel] = Path(entry.path)
             else:
                 raise PackError(f"{rel} is not a regular file")
+
+    fixture_paths = [path for path in regular if path.endswith(".toml")]
+    pack_paths: set[str] = set(fixture_paths)
+    if len(pack_paths) > MAX_FILES:
+        raise PackError(f"the pack has more than {MAX_FILES} files")
+
+    files: dict[str, bytes] = {}
+    total = 0
+
+    def read_member(path: str) -> bytes:
+        nonlocal total
+        file_path = regular[path]
+        size = file_path.stat().st_size
+        if size > MAX_FILE_BYTES:
+            raise PackError(
+                f"{path} is {size} bytes, over the {MAX_FILE_BYTES} byte limit for one pack file"
+            )
+        with file_path.open("rb") as handle:
+            data = handle.read(MAX_FILE_BYTES + 1)
+        if len(data) > MAX_FILE_BYTES:
+            raise PackError(
+                f"{path} is {len(data)} bytes, over the {MAX_FILE_BYTES} byte "
+                "limit for one pack file"
+            )
+        total += len(data)
+        if total > MAX_TOTAL_BYTES:
+            raise PackError(f"the pack is over {MAX_TOTAL_BYTES} bytes in total")
+        return data
+
+    for path in fixture_paths:
+        data = read_member(path)
+        files[path] = data
+        try:
+            fixture = tomllib.loads(data.decode("utf-8"))
+        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+            continue
+        directory = path.rpartition("/")[0]
+        for field in PAYLOAD_FIELDS:
+            reference = fixture.get(field)
+            if not isinstance(reference, str):
+                continue
+            try:
+                check_reference(reference)
+                payload_path = f"{directory}/{reference}" if directory else reference
+                check_pack_path(payload_path)
+            except PackError:
+                continue
+            if payload_path in regular:
+                pack_paths.add(payload_path)
+
+    if len(pack_paths) > MAX_FILES:
+        raise PackError(f"the pack has more than {MAX_FILES} files")
+
+    for path in sorted(pack_paths):
+        if path not in files:
+            files[path] = read_member(path)
     return files
 
 

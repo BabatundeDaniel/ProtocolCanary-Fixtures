@@ -9,6 +9,7 @@ import contextlib
 import copy
 import importlib.util
 import io
+import json
 import pathlib
 import subprocess
 import sys
@@ -84,6 +85,54 @@ class SchemaSyncCliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("usage:", result.stderr)
         self.assertEqual(result.stdout, "")
+
+
+class XdrAllOfConditionalTests(unittest.TestCase):
+    """Issue #797: xdr conditionals may live in allOf as well as directly."""
+
+    def test_direct_if_then_is_accepted(self) -> None:
+        schema = schema_sync.load_schema()
+        validator = schema_sync.load_validator()
+        self.assertEqual(schema_sync.check_sync(schema, validator), [])
+
+    def test_conditional_inside_xdr_allof_is_inspected(self) -> None:
+        schema = copy.deepcopy(schema_sync.load_schema())
+        xdr = schema_sync.surface_block(schema, "xdr")
+        assert xdr is not None
+        conditional = {"if": xdr.pop("if"), "then": xdr.pop("then")}
+        xdr["allOf"] = [conditional]
+
+        self.assertEqual(schema_sync.check_sync(schema, schema_sync.load_validator()), [])
+
+    def test_conditional_drift_inside_xdr_allof_is_reported(self) -> None:
+        schema = copy.deepcopy(schema_sync.load_schema())
+        xdr = schema_sync.surface_block(schema, "xdr")
+        assert xdr is not None
+        conditional = {"if": xdr.pop("if"), "then": xdr.pop("then")}
+        conditional["then"]["required"] = []
+        xdr["allOf"] = [conditional]
+
+        errors = schema_sync.check_sync(schema, schema_sync.load_validator())
+
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("xdr kind=encode-equals required fields", errors[0])
+        self.assertIn("schema is missing ['expected_base64']", errors[0])
+
+    def test_missing_conditional_inside_xdr_allof_is_reported(self) -> None:
+        schema = copy.deepcopy(schema_sync.load_schema())
+        xdr = schema_sync.surface_block(schema, "xdr")
+        assert xdr is not None
+        xdr.pop("if")
+        xdr.pop("then")
+        xdr["allOf"] = []
+
+        errors = schema_sync.check_sync(schema, schema_sync.load_validator())
+
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn(
+            "xdr kind=encode-equals: schema has no conditional required-field block",
+            errors[0],
+        )
 
 
 class SchemaSyncDriftTests(unittest.TestCase):
@@ -257,6 +306,85 @@ class SchemaSyncRegistryTests(unittest.TestCase):
         self.assertIn("registry surface enum", stderr)
         self.assertIn("schema is missing ['soroban']", stderr)
         self.assertIn("FAILED: 1 schema/validator drift error(s)", stderr)
+
+
+class SchemaLoadErrorTests(unittest.TestCase):
+    """Issue #799: missing or malformed schema JSON exits 2 cleanly."""
+
+    def run_main_with_loaders(self, *, load_schema=None, load_registry_schema=None):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        patches = []
+        if load_schema is not None:
+            patches.append(
+                unittest.mock.patch.object(schema_sync, "load_schema", side_effect=load_schema)
+            )
+        if load_registry_schema is not None:
+            patches.append(
+                unittest.mock.patch.object(
+                    schema_sync, "load_registry_schema", side_effect=load_registry_schema
+                )
+            )
+        patches.append(
+            unittest.mock.patch.object(schema_sync, "load_validator", return_value=object())
+        )
+        with contextlib.ExitStack() as stack:
+            for patch in patches:
+                stack.enter_context(patch)
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                exit_code = schema_sync.main([])
+        return exit_code, stdout.getvalue(), stderr.getvalue()
+
+    def test_missing_fixture_schema_exits_two(self) -> None:
+        exit_code, stdout, stderr = self.run_main_with_loaders(
+            load_schema=FileNotFoundError("missing fixture schema")
+        )
+        self.assertEqual(exit_code, 2)
+        self.assertEqual(stdout, "")
+        self.assertIn("error:", stderr)
+        self.assertIn("schemas/fixture-v1.schema.json", stderr)
+        self.assertIn("missing fixture schema", stderr)
+
+    def test_malformed_fixture_schema_exits_two(self) -> None:
+        error = json.JSONDecodeError("Expecting value", "{bad", 1)
+        exit_code, stdout, stderr = self.run_main_with_loaders(load_schema=error)
+        self.assertEqual(exit_code, 2)
+        self.assertEqual(stdout, "")
+        self.assertIn("error:", stderr)
+        self.assertIn("schemas/fixture-v1.schema.json", stderr)
+
+    def test_missing_registry_schema_exits_two(self) -> None:
+        exit_code, stdout, stderr = self.run_main_with_loaders(
+            load_schema=lambda: {},
+            load_registry_schema=FileNotFoundError("missing registry schema"),
+        )
+        self.assertEqual(exit_code, 2)
+        self.assertEqual(stdout, "")
+        self.assertIn("error:", stderr)
+        self.assertIn("schemas/registry-v1.schema.json", stderr)
+
+    def test_malformed_registry_schema_exits_two(self) -> None:
+        error = json.JSONDecodeError("Expecting value", "{bad", 1)
+        exit_code, stdout, stderr = self.run_main_with_loaders(
+            load_schema=lambda: {},
+            load_registry_schema=error,
+        )
+        self.assertEqual(exit_code, 2)
+        self.assertEqual(stdout, "")
+        self.assertIn("error:", stderr)
+        self.assertIn("schemas/registry-v1.schema.json", stderr)
+
+    def test_real_missing_schema_path_exits_two(self) -> None:
+        import tempfile
+
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = pathlib.Path(tmp) / "missing.json"
+            with unittest.mock.patch.object(schema_sync, "SCHEMA_PATH", missing):
+                with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                    exit_code = schema_sync.main([])
+        self.assertEqual(exit_code, 2)
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertIn("error:", stderr.getvalue())
 
 
 if __name__ == "__main__":

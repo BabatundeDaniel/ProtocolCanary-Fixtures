@@ -612,7 +612,7 @@ class InvalidPackTests(PackCase):
 
     def test_a_file_over_the_size_limit(self) -> None:
         pack = self.make_pack(GOLDEN_FILES, "big")
-        (pack / "xdr" / "big.bin").write_bytes(b"x" * 301)
+        (pack / "xdr" / "big.toml").write_bytes(b"x" * 301)
         original = generate.MAX_FILE_BYTES
         generate.MAX_FILE_BYTES = 300  # the golden files are all smaller
         try:
@@ -620,8 +620,30 @@ class InvalidPackTests(PackCase):
                 generate.generate(pack)
         finally:
             generate.MAX_FILE_BYTES = original
-        self.assertIn("xdr/big.bin", str(caught.exception))
+        self.assertIn("xdr/big.toml", str(caught.exception))
         self.assertIn("limit", str(caught.exception))
+
+    def test_non_pack_files_are_not_buffered_or_counted(self) -> None:
+        files = dict(GOLDEN_FILES)
+        files["README.md"] = b"#" * 5000
+        files["evidence/records/fixture.json"] = b"{" + b" " * 5000 + b"}"
+        files["xdr/unreferenced.bin"] = b"z" * 5000
+        pack = self.make_pack(files, "nonpack")
+        original_file_limit = generate.MAX_FILE_BYTES
+        original_total_limit = generate.MAX_TOTAL_BYTES
+        original_count_limit = generate.MAX_FILES
+        pack_total = len(A_TOML) + len(B_TOML) + len(PAYLOAD)
+        generate.MAX_FILE_BYTES = 500
+        generate.MAX_TOTAL_BYTES = pack_total
+        generate.MAX_FILES = 3
+        try:
+            scanned = generate.scan_pack(pack)
+            self.assertEqual(set(scanned), set(GOLDEN_FILES))
+            self.assertEqual(generate.generate(pack), GOLDEN_REGISTRY)
+        finally:
+            generate.MAX_FILE_BYTES = original_file_limit
+            generate.MAX_TOTAL_BYTES = original_total_limit
+            generate.MAX_FILES = original_count_limit
 
     def test_too_many_files(self) -> None:
         pack = self.make_pack(GOLDEN_FILES, "many")

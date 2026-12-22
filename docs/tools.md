@@ -173,7 +173,7 @@ python3 tools/evidence/record_structural.py PACK [--output-dir DIR]
 
 ## `tools/registry/generate.py`
 
-Generates the canonical fixture registry (`registry-v1.json`) for one protocol pack per CF-02. Reads pack contents, validates against the unchanged schema, and prints the registry or writes it outside the pack. A source checkout does not contain a committed registry.
+Generates the canonical fixture registry (`registry-v1.json`) for one protocol pack per CF-02. Reads pack contents, validates against the unchanged schema, and prints the registry or writes it outside the pack. Only pack files (`*.toml` fixtures and payloads referenced by fixtures) are read and counted toward extraction limits; other files are still checked for path, link and case-collision safety, but are not buffered. A source checkout does not contain a committed registry.
 
 ### Synopsis
 
@@ -399,12 +399,12 @@ Without arguments the tool performs the sync check.
 |---|---|
 | `0` | Success: both schemas match the validator constants; or `--help` requested. |
 | `1` | Schema drift: one or more discrepancies found between a schema and the validator. |
-| `2` | Command-line syntax error: any argument other than `-h`/`--help` (usage printed to stderr). |
+| `2` | Command-line syntax error: any argument other than `-h`/`--help` (usage printed to stderr), or a schema file that is missing, unreadable or malformed JSON. |
 
 ### Output Streams
 
 - **stdout**: `OK: schemas/fixture-v1.schema.json matches tools/validate/validate.py` and `OK: schemas/registry-v1.schema.json matches tools/validate/validate.py` on success; help text on `--help`.
-- **stderr**: Drift errors and summary on failure; usage on a command-line syntax error.
+- **stderr**: Drift errors and summary on failure; usage on a command-line syntax error; an error naming the schema file when it cannot be read or parsed.
 
 ---
 
