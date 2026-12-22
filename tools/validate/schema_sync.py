@@ -58,14 +58,16 @@ def load_validator(path: Path = VALIDATE_PATH):
     return module
 
 
-def load_schema(path: Path = SCHEMA_PATH) -> dict:
+def load_schema(path: Path | None = None) -> dict:
     """Load the fixture JSON Schema as a plain dict."""
-    return json.loads(path.read_text(encoding="utf-8"))
+    schema_path = SCHEMA_PATH if path is None else path
+    return json.loads(schema_path.read_text(encoding="utf-8"))
 
 
-def load_registry_schema(path: Path = REGISTRY_SCHEMA_PATH) -> dict:
+def load_registry_schema(path: Path | None = None) -> dict:
     """Load the registry JSON Schema as a plain dict."""
-    return json.loads(path.read_text(encoding="utf-8"))
+    schema_path = REGISTRY_SCHEMA_PATH if path is None else path
+    return json.loads(schema_path.read_text(encoding="utf-8"))
 
 
 def surface_block(schema: dict, surface: str) -> dict | None:
@@ -99,6 +101,27 @@ def _enum_values(node) -> list:
 def _required_fields(node) -> list:
     value = node.get("required") if isinstance(node, dict) else None
     return value if isinstance(value, list) else []
+
+
+def _conditional_blocks(node) -> list[tuple[dict, dict]]:
+    """Return every ``(if, then)`` pair in ``node`` and its ``allOf`` entries."""
+    if not isinstance(node, dict):
+        return []
+    blocks: list[tuple[dict, dict]] = []
+    direct_if = node.get("if")
+    direct_then = node.get("then")
+    if isinstance(direct_if, dict) and isinstance(direct_then, dict):
+        blocks.append((direct_if, direct_then))
+    all_of = node.get("allOf")
+    if isinstance(all_of, list):
+        for entry in all_of:
+            if not isinstance(entry, dict):
+                continue
+            inner_if = entry.get("if")
+            inner_then = entry.get("then")
+            if isinstance(inner_if, dict) and isinstance(inner_then, dict):
+                blocks.append((inner_if, inner_then))
+    return blocks
 
 
 def _compare(
@@ -182,14 +205,21 @@ def check_sync(schema: dict, validator) -> list[str]:
             _enum_values(_get(xdr, "properties", "kind")),
             errors,
         )
+        conditionals = _conditional_blocks(xdr)
         for kind, fields in validator.XDR_CONDITIONAL_REQUIRED_FIELDS.items():
-            inner_if = xdr.get("if", {})
-            inner_then = xdr.get("then", {})
-            if _get(inner_if, "properties", "kind", "const") == kind:
+            then_block = next(
+                (
+                    then
+                    for condition, then in conditionals
+                    if _get(condition, "properties", "kind", "const") == kind
+                ),
+                None,
+            )
+            if then_block is not None:
                 _compare(
                     f"xdr kind={kind} required fields",
                     fields,
-                    _required_fields(inner_then),
+                    _required_fields(then_block),
                     errors,
                 )
             else:
@@ -365,8 +395,22 @@ def main(argv: list[str]) -> int:
         # it into this function's int-returning contract (the process exit
         # code is unchanged).
         return exc.code if isinstance(exc.code, int) else 0
-    schema = load_schema()
-    registry_schema = load_registry_schema()
+    try:
+        schema = load_schema()
+    except (OSError, ValueError) as error:
+        print(
+            f"error: could not load {FIXTURE_SCHEMA_NAME}: {error}",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        registry_schema = load_registry_schema()
+    except (OSError, ValueError) as error:
+        print(
+            f"error: could not load {REGISTRY_SCHEMA_NAME}: {error}",
+            file=sys.stderr,
+        )
+        return 2
     validator = load_validator()
     errors = check_sync(schema, validator) + check_registry_sync(registry_schema, validator)
     for error in errors:
