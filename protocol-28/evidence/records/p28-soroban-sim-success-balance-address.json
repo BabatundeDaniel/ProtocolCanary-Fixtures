@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p28-soroban-sim-success-balance-address",
+  "fixtureSha256": "54fae0aad84897e2b8fd532c2570f12dfbc50ec8b50f211e462ebf09c1d22802",
+  "method": "structural",
+  "checkedAt": "2026-12-22T14:21:29Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "29a23d62dd65884aea9f3e93a06785b24cd75603"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}
