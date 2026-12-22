@@ -70,8 +70,8 @@ SIM_ERROR_IDS = (
 # names with the SCE_/SCEC_ prefix stripped, which is the form the fixtures'
 # message_contains values take. SCE_CONTRACT is excluded on purpose: it carries
 # a contract-defined uint32 rather than an SCErrorCode, so it cannot be named
-# this way, and producing one needs a deployed contract (see
-# docs/protocol-28.md's note on the gap).
+# this way. The host's built-in Stellar Asset Contract is the only source of one
+# that needs no deployed contract; NegativeAmountFixtureTests covers it.
 SC_ERROR_TYPES = (
     "SCE_WASM_VM",
     "SCE_CONTEXT",
@@ -277,12 +277,87 @@ class ErrorCodeTaxonomyTests(unittest.TestCase):
         )
 
     def test_no_fixture_claims_a_contract_defined_error(self) -> None:
-        # A SCE_CONTRACT error carries a user-defined uint32 and can only come
-        # from a deployed contract, which this repository does not ship.
-        # Claiming one would be fabricated coverage.
+        # A SCE_CONTRACT error carries a contract-defined uint32. Apart from the
+        # built-in Stellar Asset Contract's own codes (see
+        # NegativeAmountFixtureTests) it can only come from a deployed contract,
+        # which this repository does not ship. The baseline claims none.
         for fixture_id, needle in self.needles.items():
             with self.subTest(fixture=fixture_id):
                 self.assertNotIn("Contract", needle)
+
+
+class NegativeAmountFixtureTests(unittest.TestCase):
+    """The negative-amount trap of the built-in Stellar Asset Contract (issue #730).
+
+    Kept apart from ``SIM_ERROR_IDS``: its error is an ``SCE_CONTRACT`` one, so
+    it carries a uint32 code instead of an ``SCErrorCode`` name.
+    """
+
+    FIXTURE_ID = "p28-soroban-sim-error-negative-amount"
+    # ContractError::NegativeAmountError in soroban-env-host v28.0.0,
+    # src/builtin_contracts/contract_error.rs.
+    NEGATIVE_AMOUNT_ERROR = 8
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.path = SOROBAN_DIR / f"{cls.FIXTURE_ID}.toml"
+        cls.fx = validate.load_fixture(cls.path, validate.Report())
+
+    def validate_contents(self, contents: str) -> list[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.toml").write_text(contents, encoding="utf-8")
+            return validate.validate_directory(root).errors
+
+    def test_fixture_is_valid_and_pins_the_contract_error(self) -> None:
+        report = validate.Report()
+        validate.validate_soroban_body(self.fx, report)
+        self.assertEqual(report.errors, [])
+        self.assertEqual(self.fx.data["id"], self.FIXTURE_ID)
+        self.assertEqual(self.fx.data["protocol"], 28)
+        self.assertEqual(
+            self.fx.data["expect"],
+            {
+                "kind": "simulation-error",
+                "message_contains": f"Error(Contract, #{self.NEGATIVE_AMOUNT_ERROR})",
+            },
+        )
+
+    def test_only_the_sign_of_the_amount_is_wrong(self) -> None:
+        # Right contract, function, arity and types: anything else would fail
+        # earlier, with one of the baseline suite's errors.
+        self.assertEqual(self.fx.data["contract_id"], NATIVE_SAC)
+        self.assertEqual(self.fx.data["source_account"], ZERO_ACCOUNT)
+        self.assertEqual(self.fx.data["function"], "transfer")
+        self.assertEqual(
+            self.fx.data["args"],
+            [
+                {"kind": "address", "value": ZERO_ACCOUNT},
+                {"kind": "address", "value": NONEXISTENT_CONTRACT},
+                {"kind": "i128", "value": "-1"},
+            ],
+        )
+
+    def test_header_records_a_utc_observation(self) -> None:
+        text = self.path.read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("#"))
+        self.assertRegex(text, r"On 20\d\d-\d\d-\d\d UTC")
+        self.assertIn("HostError: Error(Contract, #8)", text)
+
+    def test_amount_is_bounded_to_i128(self) -> None:
+        text = self.path.read_text(encoding="utf-8")
+        self.assertEqual(text.count('value = "-1"'), 1)
+        for amount, accepted in (
+            (-(2**127), True),
+            (-(2**127) - 1, False),
+            (2**127 - 1, True),
+            (2**127, False),
+        ):
+            with self.subTest(amount=amount):
+                errors = self.validate_contents(
+                    text.replace('value = "-1"', f'value = "{amount}"')
+                )
+                self.assertEqual(errors == [], accepted, errors)
 
 
 class ResourceLimitErrorTests(unittest.TestCase):

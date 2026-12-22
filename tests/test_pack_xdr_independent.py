@@ -23,8 +23,8 @@ if str(REPO_ROOT) not in sys.path:
 from tests import xdr_codec
 
 # ScVal has its own standard-library codec (tests/scval_xdr.py, issue #304);
-# xdr_codec deliberately covers only StellarValue, ContractExecutable and
-# TransactionEnvelope. Fixtures of type ScVal are checked against that codec.
+# xdr_codec covers every other fixture type, LedgerEntry included. Fixtures of
+# type ScVal are checked against the dedicated codec.
 _scval_spec = importlib.util.spec_from_file_location(
     "scval_xdr", Path(__file__).resolve().parent / "scval_xdr.py"
 )
@@ -40,6 +40,7 @@ class PackXdrIndependentTests(unittest.TestCase):
         self.assertTrue(len(xdr_fixtures) > 0, "Expected to find XDR fixtures in protocol-*/xdr/")
 
         tested_count = 0
+        executed: dict[tuple[str, str], set[str]] = {}
         for fixture_path in xdr_fixtures:
             with open(fixture_path, "rb") as f:
                 data = tomllib.load(f)
@@ -122,8 +123,20 @@ class PackXdrIndependentTests(unittest.TestCase):
                     )
                 else:
                     self.fail(f"Unhandled XDR kind {kind!r} in {fixture_path}")
+                executed.setdefault((type_name, kind), set()).add(fixture_id)
 
             tested_count += 1
+
+        # LedgerEntry must keep going through xdr_codec for both kinds, and the
+        # Protocol 30 CAP-84 entries must be among them (issue #704).
+        self.assertTrue(executed.get(("LedgerEntry", "decode-failure")))
+        self.assertLessEqual(
+            {
+                "p30-xdr-cap0084-ledger-entry-muxed-contract-id-zero",
+                "p30-xdr-cap0084-ledger-entry-muxed-contract-id-u64-max",
+            },
+            executed.get(("LedgerEntry", "roundtrip"), set()),
+        )
 
         print(f"Verified {tested_count} pack XDR fixture(s) against independent codec")
 

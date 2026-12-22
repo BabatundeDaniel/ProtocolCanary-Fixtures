@@ -1,0 +1,72 @@
+# Protocol 28 Soroban simulation error fixture: negative transfer amount.
+#
+# What this tests. SEP-41 `transfer(from: Address, to: MuxedAddress,
+# amount: i128)` called with the right arity and the right argument types but
+# an amount outside its domain (-1) must fail with a typed contract error. The
+# target is the testnet Stellar Asset Contract (SAC) for native XLM
+# (CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC), a reserved,
+# network-wide, always-present address that this repository did not deploy.
+#
+# Why it matters. The other p28-soroban-sim-error-* fixtures fail before the
+# contract body runs (lookup, arity, ScVal conversion). i128 is signed, so a
+# negative amount passes all of those checks and only the contract's own
+# domain check stops it. A regression there would let a "transfer" of -1 move
+# value backwards. It also covers the SCE_CONTRACT error type, which carries a
+# uint32 code (`#8`) where every other type carries an SCErrorCode name.
+#
+# Where the expectation comes from. Observed, not guessed. On 2026-12-22 UTC,
+# simulateTransaction against https://soroban-testnet.stellar.org returned in
+# `result.error`:
+#   HostError: Error(Contract, #8)
+# with diagnostic event ["negative amount is not allowed", -1]. Code 8 is
+# `ContractError::NegativeAmountError` in soroban-env-host, returned by
+# `check_nonnegative_amount`, the first statement of the SAC's `transfer`. The
+# value is the same at the v28.0.0 and v30.0.0 tags. The SAC is implemented
+# inside the host, so no deployed WASM contract is needed to reach it.
+# message_contains pins only the stable `Error(<type>, <code>)` form.
+#
+# Controls, same envelope and same day: amount 1 with the same two addresses
+# simulated successfully, so the sign of the amount is what this fixture
+# isolates; the i128 minimum failed with the same error.
+#
+# Deterministic. The check runs before authorization and before any balance is
+# read, so the result does not depend on either address's state. The source is
+# the all-zero account and the envelope is unsigned; no transfer can occur.
+#
+# How it was observed. With the unsigned envelope described in
+# docs/protocol-28.md, "How the observations were made", after its `name()` and
+# `decimals()` positive controls returned the documented values. Testnet
+# reported protocolVersion 30 at observation time while this pack targets
+# protocol 28; see docs/protocol-28.md#live-networks-that-report-a-newer-protocol.
+#
+# Interface: https://github.com/stellar/stellar-protocol/blob/4db3e802b2929c865a27bd43f2544c979150137d/ecosystem/sep-0041.md
+
+id = "p28-soroban-sim-error-negative-amount"
+protocol = 28
+surface = "soroban"
+category = "simulation-error"
+description = "simulateTransaction fails with contract error Error(Contract, #8) when SEP-41 transfer() receives a negative i128 amount"
+source_reference = "https://github.com/stellar/rs-soroban-env/blob/v28.0.0/soroban-env-host/src/builtin_contracts/contract_error.rs"
+
+source_account = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
+contract_id = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+function = "transfer"
+sequence_number = 1
+
+[[args]]
+kind = "address"
+value = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
+
+# A strkey-valid contract id with no stored instance, the same one
+# p28-soroban-sim-error-missing-contract uses.
+[[args]]
+kind = "address"
+value = "CBKPSY6IA5QBMJP5FKMKSSCGQQ6NAIQ4RX3HETMJFJ4VQUKEJTKG2ZSM"
+
+[[args]]
+kind = "i128"
+value = "-1"
+
+[expect]
+kind = "simulation-error"
+message_contains = "Error(Contract, #8)"

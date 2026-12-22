@@ -1,0 +1,49 @@
+# Protocol 30 / CAP-84: a CONTRACT_DATA LedgerEntry whose contract is a muxed-contract address with
+# id zero, the lowest uint64.
+#
+# What this tests: CAP-84 adds SC_ADDRESS_TYPE_MUXED_CONTRACT = 5 with the body
+# MuxedContract { uint64 id; ContractID contractId; }. The other cap-0084
+# fixtures carry that address in a standalone ScVal. This one carries it in
+# ContractDataEntry.contract, an SCAddress with no ScVal discriminant in front,
+# inside a complete LedgerEntry.
+#
+# Why it matters: the muxed arm is 8 bytes longer than the plain contract arm,
+# and key, durability, val and the LedgerEntry ext all follow it. A decoder
+# that handles the arm only inside ScVal rejects or misreads the entry.
+# id zero is eight zero bytes next to a non-zero contract ID, so a decoder that
+# reads the contract ID first, or skips the id, returns visibly wrong fields.
+#
+# Expected result: kind = "roundtrip"; decoding and re-encoding must reproduce
+# value_base64 exactly. Built with the official `stellar-xdr` 30.0.0 Rust crate
+# (features base64, alloc, std), never hand-assembled:
+#
+#   LedgerEntry { last_modified_ledger_seq: 1_234_569, data: LedgerEntryData::ContractData(ContractDataEntry { ext: ExtensionPoint::V0, contract: ScAddress::MuxedContract(MuxedContract { id: 0, contract_id: ContractId(Hash([0x22; 32])) }), key: ScVal::Symbol(ScSymbol::try_from(b"counter".to_vec()).unwrap()), durability: ContractDataDurability::Persistent, val: ScVal::U32(42) }), ext: LedgerEntryExt::V0 }.to_xdr_base64(Limits::none())
+#
+# rustc 1.99.1 (58cf8f9c3 2026-10-13); generated 2026-12-22 (UTC). The same
+# program decoded the bytes to an equal value and re-encoded them identically.
+# tests/test_protocol30_cap84_ledger_entry.py asserts the fields above with the
+# standard-library decoder in tests/xdr_codec.py.
+# Deterministic: no randomness, clock or network input.
+#
+# All values are synthetic, not a captured ledger entry or a deployed contract.
+# CAP-84 makes the host reject muxed contract addresses in contract data keys,
+# so no ledger is expected to hold an entry like this one. The vector proves
+# XDR layout only, not live-ledger occurrence, host behavior or complete
+# Protocol 30 compatibility.
+#
+# CAP-84: https://github.com/stellar/stellar-protocol/blob/1ae39233055a0fb94bb737650a39ede8d77d924c/core/cap-0084.md
+# Generated XDR types:
+# https://github.com/stellar/rs-stellar-xdr/blob/v30.0.0/src/generated/contract_data_entry.rs
+# https://github.com/stellar/rs-stellar-xdr/blob/v30.0.0/src/generated/sc_address.rs
+# https://github.com/stellar/rs-stellar-xdr/blob/v30.0.0/src/generated/muxed_contract.rs
+
+id = "p30-xdr-cap0084-ledger-entry-muxed-contract-id-zero"
+protocol = 30
+surface = "xdr"
+category = "cap-0084"
+description = "A CONTRACT_DATA LedgerEntry whose contract is a CAP-84 muxed contract address with muxed ID 0 round-trips byte-for-byte"
+source_reference = "https://github.com/stellar/stellar-protocol/blob/1ae39233055a0fb94bb737650a39ede8d77d924c/core/cap-0084.md"
+
+type = "LedgerEntry"
+kind = "roundtrip"
+value_base64 = "ABLWiQAAAAYAAAAAAAAABQAAAAAAAAAAIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIAAAAPAAAAB2NvdW50ZXIAAAAAAQAAAAMAAAAqAAAAAA=="
