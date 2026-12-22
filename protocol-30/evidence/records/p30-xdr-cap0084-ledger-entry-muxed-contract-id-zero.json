@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p30-xdr-cap0084-ledger-entry-muxed-contract-id-zero",
+  "fixtureSha256": "4fd721df6c9330f454479f91b012a91abe4490d656f3deca4a8da9172fffe96e",
+  "method": "structural",
+  "checkedAt": "2026-12-22T14:21:29Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "29a23d62dd65884aea9f3e93a06785b24cd75603"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

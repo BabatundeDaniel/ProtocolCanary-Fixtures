@@ -1,0 +1,1 @@
+- Add the `p28-soroban-sim-error-negative-amount` simulation fixture: a negative SEP-41 `transfer()` amount fails with `Error(Contract, #8)` (#730).

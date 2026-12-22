@@ -1,0 +1,53 @@
+# Protocol 28 Soroban simulation success fixture with a non-empty [[args]].
+#
+# What this tests. SEP-41 `balance(id: Address) -> i128` on the testnet
+# Stellar Asset Contract (SAC) for native XLM
+# (CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC), a reserved,
+# network-wide, always-present address that this repository did not deploy,
+# simulates successfully when it is given one `address` argument.
+#
+# Why it matters. The other simulation-success fixture,
+# p28-soroban-native-asset-name, passes no arguments, and the fixtures that do
+# pass arguments all expect an error. Without this one, a consumer that dropped
+# or mis-encoded every argument could still pass the whole pack's success path.
+#
+# Where the expectation comes from. Observed, not guessed. On 2026-12-22 UTC,
+# simulateTransaction against https://soroban-testnet.stellar.org returned no
+# `error` and one result, `AAAACgAAAAAAAAAAAAAAAAAAAAA=`, which decodes to the
+# `ScVal` i128 0. Control, same envelope and same day: `balance()` without the
+# argument failed with `HostError: Error(Context, UnexpectedSize)`, so success
+# here shows that the argument reached the contract.
+#
+# Deterministic. The argument is a strkey-valid contract id with no stored
+# instance (CBKPSY6IA5QBMJP5FKMKSSCGQQ6NAIQ4RX3HETMJFJ4VQUKEJTKG2ZSM, the
+# SHA-256 of "protocol-canary-nonexistent-contract"). For a contract address
+# the SAC reads a balance entry and treats an absent one as 0, so the call
+# succeeds whether or not anyone ever sends XLM there. An account address was
+# not used because the SAC fails when the account does not exist. The returned
+# balance is recorded above but is not asserted. `balance` is a read and needs
+# no authorization; the source is the all-zero account.
+#
+# How it was observed. With the unsigned envelope described in
+# docs/protocol-28.md, "How the observations were made", after its `name()` and
+# `decimals()` positive controls returned the documented values. Testnet
+# reported protocolVersion 30 at observation time while this pack targets
+# protocol 28; see docs/protocol-28.md#live-networks-that-report-a-newer-protocol.
+
+id = "p28-soroban-sim-success-balance-address"
+protocol = 28
+surface = "soroban"
+category = "args-encoding"
+description = "simulateTransaction succeeds for SEP-41 balance() on the native asset contract with one address argument"
+source_reference = "https://github.com/stellar/stellar-protocol/blob/4db3e802b2929c865a27bd43f2544c979150137d/ecosystem/sep-0041.md"
+
+source_account = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
+contract_id = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+function = "balance"
+sequence_number = 1
+
+[[args]]
+kind = "address"
+value = "CBKPSY6IA5QBMJP5FKMKSSCGQQ6NAIQ4RX3HETMJFJ4VQUKEJTKG2ZSM"
+
+[expect]
+kind = "simulation-success"

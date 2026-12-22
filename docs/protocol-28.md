@@ -455,6 +455,17 @@ part of the four-fixture baseline error suite: it exists to exercise the `vec`,
 through `canary-soroban`'s parser and XDR builder, and it records the same typed
 type-mismatch error the host returns for the first argument's position.
 
+Two more simulation fixtures were observed on 2026-12-22 UTC with the same
+method and positive controls, when Testnet reported protocol 30:
+
+- `p28-soroban-sim-error-negative-amount` (issue #730) calls `transfer()` with
+  amount `-1` and observes `HostError: Error(Contract, #8)`. Code 8 is
+  `NegativeAmountError` of the Stellar Asset Contract, which is implemented
+  inside soroban-env-host, so this contract error needs no deployed contract.
+- `p28-soroban-sim-success-balance-address` (issue #731) calls `balance()` with
+  one `address` argument and expects success. The returned balance is not
+  asserted.
+
 Each `(type, code)` pair is a real `SCErrorType`/`SCErrorCode` member from
 `Stellar-contract.x` at `stellar/stellar-xdr` `v28.0`, rendered the way
 soroban-env-host renders it. `tests/test_sim_error_fixtures.py` derives those
@@ -500,15 +511,16 @@ fixtures exactly as it does to the existing ones.
 
 ### What this suite does not cover, and why
 
-- **Contract panics and contract-defined error codes.** `SCErrorType` has a
+- **Contract panics and deployed contracts' error codes.** `SCErrorType` has a
   tenth member, `SCE_CONTRACT`, which carries a user-defined `uint32` instead of
   an `SCErrorCode`; a WASM trap produces `Error(WasmVm, …)` from code this
-  repository does not ship. Reaching either needs a deployed contract, and
-  "a request for `Protocol-Canary` to submit a real, state-changing transaction"
+  repository does not ship. Except for the built-in Stellar Asset Contract's own
+  codes, of which `p28-soroban-sim-error-negative-amount` covers one, reaching
+  either needs a deployed contract, and "a request for `Protocol-Canary` to submit a real, state-changing transaction"
   is listed in [What this pack does not check, generally](#what-this-pack-does-not-check-generally)
   as something that never belongs in a fixture. The gap is deliberate and
-  guarded: `test_no_fixture_claims_a_contract_defined_error` fails if a fixture
-  ever asserts a `Contract` error without one being deployable. Issue #302 asks
+  guarded: `test_no_fixture_claims_a_contract_defined_error` fails if one of the
+  four baseline fixtures asserts a `Contract` error. Issue #302 asks
   for panic and contract-error-code coverage; it is not delivered here.
 - **Resource limits.** An `SCE_BUDGET` error needs a call that exhausts an
   instruction or memory footprint limit, which cannot be constructed against the

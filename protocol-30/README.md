@@ -24,6 +24,8 @@ unchanged.
 | [`p30-rpc-get-ledgers-bounded-page`](rpc/p30-rpc-get-ledgers-bounded-page.toml) | rpc | - | `getLedgers` answers a caught-up cursor with an array, integer ledger bounds and the same cursor |
 | [`p30-rpc-get-transactions-bounded-page`](rpc/p30-rpc-get-transactions-bounded-page.toml) | rpc | - | `getTransactions` answers a caught-up cursor with an array, integer ledger bounds and the same cursor |
 | [`p30-xdr-cap0084-muxed-contract-address-roundtrip`](xdr/cap-0084/p30-xdr-cap0084-muxed-contract-address-roundtrip.toml) | xdr | cap-0084 | A `ScVal` containing `SC_ADDRESS_TYPE_MUXED_CONTRACT` round-trips with the CAP-84 `id` and `contractId` fields |
+| [`p30-xdr-cap0084-ledger-entry-muxed-contract-id-zero`](xdr/cap-0084/p30-xdr-cap0084-ledger-entry-muxed-contract-id-zero.toml) | xdr | cap-0084 | A `CONTRACT_DATA` `LedgerEntry` whose `contract` is `SC_ADDRESS_TYPE_MUXED_CONTRACT` with `id` 0 round-trips |
+| [`p30-xdr-cap0084-ledger-entry-muxed-contract-id-u64-max`](xdr/cap-0084/p30-xdr-cap0084-ledger-entry-muxed-contract-id-u64-max.toml) | xdr | cap-0084 | The same `LedgerEntry` with `id` `u64::MAX` round-trips |
 | [`p30-xdr-cap0088-stellar-value-signed-ms-roundtrip`](xdr/cap-0088/p30-xdr-cap0088-stellar-value-signed-ms-roundtrip.toml) | xdr | cap-0088 | `STELLAR_VALUE_SIGNED_MS` decodes with `closeTimeMs` and the signature structure |
 | [`p30-xdr-cap0088-stellar-value-empty-tx-set-ms-roundtrip`](xdr/cap-0088/p30-xdr-cap0088-stellar-value-empty-tx-set-ms-roundtrip.toml) | xdr | cap-0088 | `STELLAR_VALUE_EMPTY_TX_SET_MS` decodes with `closeTimeMs`, proposed hashes and previous ledger version |
 | [`p30-xdr-cap0088-ledger-header-signed-ms`](xdr/cap-0088/p30-xdr-cap0088-ledger-header-signed-ms.toml) | xdr | cap-0088 | A `LedgerHeader` carries `STELLAR_VALUE_SIGNED_MS` in `scpValue` |
@@ -50,7 +52,10 @@ The offline XDR vectors are checked by the repository's independent Python
 codecs and compared with fixed expected fields in the tests. Their sentinel
 hashes, node ID and signature are not cryptographically verified and are not
 claims about a real ledger object. The `LedgerHeader` and `LedgerCloseMeta`
-vectors use empty transaction and processing lists.
+vectors use empty transaction and processing lists. The CAP-84 `LedgerEntry`
+vectors are synthetic too: they show that a muxed contract address encodes
+inside `ContractDataEntry.contract`. They do not show that a ledger stores such
+an entry; CAP-84 makes the host reject muxed contract addresses in storage keys.
 
 The corresponding structural CF-04 records only state that the fixture files
 pass repository validation. They do not claim that an XDR payload was accepted

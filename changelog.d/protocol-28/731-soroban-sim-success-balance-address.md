@@ -1,0 +1,1 @@
+- Add the `p28-soroban-sim-success-balance-address` simulation fixture, the first simulation-success fixture with a non-empty `[[args]]` (an `address` passed to SEP-41 `balance()`) (#731).

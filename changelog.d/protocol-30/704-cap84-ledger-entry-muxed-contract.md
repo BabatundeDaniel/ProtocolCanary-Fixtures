@@ -1,0 +1,1 @@
+- Add two synthetic Protocol 30 `LedgerEntry` fixtures whose `ContractDataEntry.contract` is a CAP-84 muxed contract address with ID 0 and `u64::MAX`, and require the independent XDR pack check to execute `LedgerEntry` roundtrip and decode-failure fixtures (#704).

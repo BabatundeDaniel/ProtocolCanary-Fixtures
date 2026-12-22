@@ -25,6 +25,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from tools.evidence import freshness  # noqa: E402
+from tools.validate import validate  # noqa: E402
 
 MOCK_NOW = datetime(2026, 10, 22, 12, 0, 0, tzinfo=UTC)
 
@@ -89,8 +90,7 @@ class FreshnessBoundaryTests(unittest.TestCase):
 
     def test_future_timestamps_are_rejected_with_clear_diagnostics(self) -> None:
         for delta in (
-            timedelta(microseconds=1),
-            timedelta(seconds=1),
+            timedelta(minutes=5, microseconds=1),
             timedelta(minutes=5, seconds=1),
             timedelta(days=365),
         ):
@@ -105,6 +105,41 @@ class FreshnessBoundaryTests(unittest.TestCase):
                 message = str(ctx.exception)
                 self.assertIn("future timestamp", message)
                 self.assertIn(future_str, message)
+
+    def test_future_skew_up_to_the_validator_tolerance_is_accepted(self) -> None:
+        self.assertEqual(freshness.CLOCK_SKEW_TOLERANCE, timedelta(minutes=5))
+        for delta in (
+            timedelta(microseconds=1),
+            timedelta(seconds=1),
+            timedelta(minutes=4, seconds=59),
+            timedelta(minutes=5),
+        ):
+            instant = (MOCK_NOW + delta).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+            with self.subTest(checkedAt=instant):
+                self.assertEqual(
+                    freshness.parse_checked_at(instant, now=MOCK_NOW), MOCK_NOW + delta
+                )
+
+    def test_freshness_and_validator_agree_around_the_tolerance(self) -> None:
+        for seconds in (-1, 0, 1, 299, 300, 301, 3600):
+            instant = (MOCK_NOW + timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            with self.subTest(checkedAt=instant):
+                validator_accepts = validate._check_not_future(instant, MOCK_NOW) is None
+                try:
+                    freshness.parse_checked_at(instant, now=MOCK_NOW)
+                    freshness_accepts = True
+                except freshness.FreshnessFormatError:
+                    freshness_accepts = False
+                self.assertEqual(freshness_accepts, validator_accepts)
+
+    def test_skew_across_midnight_reports_age_zero(self) -> None:
+        result = freshness.calculate_record_freshness(
+            Path("midnight.json"),
+            {"fixtureId": "p28-midnight", "checkedAt": "2026-10-23T00:02:00Z"},
+            now=datetime(2026, 10, 22, 23, 58, 0, tzinfo=UTC),
+        )
+        self.assertEqual(result.age_days, 0)
+        self.assertEqual(result.status, "fresh")
 
 
 class MockedClockCliAndScanTests(unittest.TestCase):
@@ -178,7 +213,7 @@ class MockedClockCliAndScanTests(unittest.TestCase):
             self.assertIn("Fresh: 1 | Aging: 1 | Stale: 0 | Errors: 0", stdout.getvalue())
 
     def test_mocked_clock_reports_future_record_in_main_with_exit_code_one(self) -> None:
-        self._write_record("future.json", "f-future", "2026-10-22T12:00:01Z")
+        self._write_record("future.json", "f-future", "2026-10-22T12:05:01Z")
 
         with patch.object(freshness, "datetime", _mock_datetime_class(MOCK_NOW)):
             stdout = io.StringIO()
@@ -188,6 +223,39 @@ class MockedClockCliAndScanTests(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn("Errors: 1", stdout.getvalue())
             self.assertIn("future timestamp", stderr.getvalue())
+
+    def _run_main(self, *argv: str) -> tuple[int, str, str]:
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with (
+            patch.object(freshness, "datetime", _mock_datetime_class(MOCK_NOW)),
+            contextlib.redirect_stdout(stdout),
+            contextlib.redirect_stderr(stderr),
+        ):
+            code = freshness.main(list(argv))
+        return code, stdout.getvalue(), stderr.getvalue()
+
+    def test_nonexistent_paths_exit_non_zero_and_are_named(self) -> None:
+        for name in ("missing-dir", "missing.json"):
+            missing = self.root / name
+            for flags in ((), ("--strict",)):
+                with self.subTest(path=name, flags=flags):
+                    code, stdout, stderr = self._run_main(str(missing), *flags)
+                    self.assertEqual(code, 1)
+                    self.assertIn("Errors: 1", stdout)
+                    self.assertIn(f"{missing}: path does not exist", stderr)
+
+    def test_a_missing_path_fails_even_next_to_a_valid_record(self) -> None:
+        record = self._write_record("fresh.json", "f-fresh", "2026-10-22T12:00:00Z")
+        code, stdout, stderr = self._run_main(str(record), str(self.root / "missing"))
+        self.assertEqual(code, 1)
+        self.assertIn("Total: 1 | Fresh: 1", stdout)
+        self.assertIn("path does not exist", stderr)
+
+    def test_an_existing_empty_directory_still_exits_zero(self) -> None:
+        code, stdout, _ = self._run_main(str(self.root))
+        self.assertEqual(code, 0)
+        self.assertIn("No evidence records evaluated.", stdout)
 
 
 if __name__ == "__main__":

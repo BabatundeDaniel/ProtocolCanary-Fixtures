@@ -1,0 +1,1 @@
+- `tools/evidence/freshness.py` uses the `CLOCK_SKEW_TOLERANCE` of `tools/validate/validate.py` (5 minutes) for `checkedAt`, and exits 1 when a path given on the command line does not exist (#815).
