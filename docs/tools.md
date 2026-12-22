@@ -21,7 +21,17 @@ CI jobs, release workflows, and contributor scripts rely on these contracts. Any
 11. [`tools/validate/schema_sync.py`](#toolsvalidateschema_syncpy)
 12. [`tools/evidence/capture_live.py`](#toolsevidencecapture_livepy)
 13. [`tools/validate/validate_registry.py`](#toolsvalidatevalidate_registrypy)
-14. [Observed Inconsistencies](#observed-inconsistencies)
+14. [`tools/catalogue/generate_html.py`](#toolscataloguegeneratehtmlpy)
+15. [`tools/coverage/report.py`](#toolscoveragereportpy)
+16. [`tools/evidence/freshness.py`](#toolsfreshnesspypy)
+17. [`tools/registry/check_all.py`](#toolsregistrycheck_allpy)
+18. [`tools/release/changelog.py`](#toolsreleasechangelogpy)
+19. [`tools/release/select_pack.py`](#toolsreleaseselect_packpy)
+20. [`tools/scaffold/new_fixture.py`](#toolsnewscaffoldnew_fixture_py)
+21. [`tools/validate/check_changelog.py`](#toolsvalidatecheck_changelogpy)
+22. [`tools/validate/check_root_files.py`](#toolsvalidatecheck_root_filespy)
+23. [`tools/validate/check_source_links.py`](#toolsvalidatecheck_source_linkspy)
+24. [Observed Inconsistencies](#observed_inconsistencies)
 
 ---
 
@@ -476,6 +486,328 @@ python3 tools/validate/validate_registry.py [PACK ...] [--registry PATH]
 
 - **stdout**: one `OK:` line per pack that matches its generated registry; help text when `--help` is invoked.
 - **stderr**: one `error:` line per problem, a final `FAILED: N problem(s)` summary, input errors, and usage on a command-line error.
+
+---
+
+## `tools/catalogue/generate_html.py`
+
+Generates a browsable HTML fixture catalogue from `registry-v1.json` (F-005, issue #274).
+
+### Synopsis
+
+```bash
+python3 tools/catalogue/generate_html.py [registry] [--registry REGISTRY] [--output OUTPUT] [--link-prefix LINK_PREFIX]
+```
+
+### Options
+
+- `-h`, `--help`: show this help message and exit
+- `registry`: path to `registry-v1.json`
+- `--registry REGISTRY`: path to `registry-v1.json`
+- `--output OUTPUT`, `-o OUTPUT`: output HTML path (default: `docs/catalogue.html`)
+- `--link-prefix LINK_PREFIX`: prefix for fixture file hyperlinks
+
+### Exit Codes
+
+| Exit Code | Meaning |
+|---|---|
+| `0` | Success. |
+| `2` | Command-line syntax error. |
+
+### Output Streams
+
+- **stdout**: help text when `--help` is invoked.
+- **stderr**: error diagnostics.
+
+---
+
+## `tools/coverage/report.py`
+
+Fixture coverage report: counts, per capability constant, of the fixtures present under each pack.
+
+### Synopsis
+
+```bash
+python3 tools/coverage/report.py [--format {text,json}] [--validator PATH] [pack ...]
+```
+
+### Options
+
+- `-h`, `--help`: show this help message and exit
+- `--format {text,json}`: output format (default: text)
+- `--validator PATH`: load this copy of `tools/validate/validate.py` instead of the repository's one
+- `pack ...`: directories to report on (default: every `protocol-*/` directory)
+
+### Exit Codes
+
+| Exit Code | Meaning |
+|---|---|
+| `0` | Success. |
+| `2` | Command-line syntax error. |
+
+### Output Streams
+
+- **stdout**: coverage report; help text when `--help` is invoked.
+- **stderr**: error diagnostics.
+
+---
+
+## `tools/evidence/freshness.py`
+
+Report verification freshness and flag stale evidence records.
+
+### Synopsis
+
+```bash
+python3 tools/evidence/freshness.py [--strict] [paths ...]
+```
+
+### Options
+
+- `-h`, `--help`: show this help message and exit
+- `--strict`: exit with code 1 if any stale (>90d) records exist
+- `paths ...`: directories or record files to evaluate (default: searches `protocol-*/evidence/records`)
+
+### Exit Codes
+
+| Exit Code | Meaning |
+|---|---|
+| `0` | Success. |
+| `1` | Stale records found with `--strict`. |
+| `2` | Command-line syntax error. |
+
+### Output Streams
+
+- **stdout**: freshness report; help text when `--help` is invoked.
+- **stderr**: error diagnostics.
+
+---
+
+## `tools/registry/check_all.py`
+
+Generate each populated protocol registry twice in a temporary directory, compare canonical bytes, then validate full pack contents.
+
+### Synopsis
+
+```bash
+python3 tools/registry/check_all.py [packs ...]
+```
+
+### Options
+
+- `-h`, `--help`: show this help message and exit
+- `packs ...`: protocol pack directories (default: all `protocol-*` directories)
+
+### Exit Codes
+
+| Exit Code | Meaning |
+|---|---|
+| `0` | Success. |
+| `1` | Registry mismatch or validation error. |
+| `2` | Command-line syntax error. |
+
+### Output Streams
+
+- **stdout**: status messages; help text when `--help` is invoked.
+- **stderr**: error diagnostics.
+
+---
+
+## `tools/release/changelog.py`
+
+Generate deterministic release notes from added changelog fragments.
+
+### Synopsis
+
+```bash
+python3 tools/release/changelog.py --protocol PROTOCOL --version VERSION --output OUTPUT
+```
+
+### Options
+
+- `-h`, `--help`: show this help message and exit
+- `--protocol PROTOCOL`: protocol pack number
+- `--version VERSION`: release version MAJOR.MINOR.PATCH
+- `--output OUTPUT`: output Markdown path
+
+### Exit Codes
+
+| Exit Code | Meaning |
+|---|---|
+| `0` | Success. |
+| `1` | Generation error. |
+| `2` | Command-line syntax error. |
+
+### Output Streams
+
+- **stdout**: help text when `--help` is invoked.
+- **stderr**: error diagnostics.
+
+---
+
+## `tools/release/select_pack.py`
+
+Select a fixture pack from an explicit versioned tag or dispatch choice.
+
+### Synopsis
+
+```bash
+python3 tools/release/select_pack.py --event {push,release,workflow_dispatch} [--tag TAG] [--protocol PROTOCOL] [--version VERSION] [--ref REF] [--sha SHA] [--main-ref MAIN_REF]
+```
+
+### Options
+
+- `-h`, `--help`: show this help message and exit
+- `--event {push,release,workflow_dispatch}`: event type (required)
+- `--tag TAG`: tag name
+- `--protocol PROTOCOL`: protocol number
+- `--version VERSION`: version string
+- `--ref REF`: git ref
+- `--sha SHA`: commit SHA
+- `--main-ref MAIN_REF`: main branch ref
+
+### Exit Codes
+
+| Exit Code | Meaning |
+|---|---|
+| `0` | Success. |
+| `1` | Selection error. |
+| `2` | Command-line syntax error. |
+
+### Output Streams
+
+- **stdout**: selection result; help text when `--help` is invoked.
+- **stderr**: error diagnostics.
+
+---
+
+## `tools/scaffold/new_fixture.py`
+
+Scaffold a new fixture template with explicit placeholders.
+
+### Synopsis
+
+```bash
+python3 tools/scaffold/new_fixture.py --surface {rpc,soroban,xdr} --protocol PROTOCOL --id ID --category CATEGORY [--output-dir OUTPUT_DIR] [--force]
+```
+
+### Options
+
+- `-h`, `--help`: show this help message and exit
+- `--surface {rpc,soroban,xdr}`: surface: rpc, soroban, xdr
+- `--protocol PROTOCOL`: positive protocol version integer
+- `--id ID`: stable lowercase fixture id
+- `--category CATEGORY`: fixture category
+- `--output-dir OUTPUT_DIR`: base output directory (default: repository root)
+- `--force`: replace an existing fixture file (a symlink is still refused)
+
+### Exit Codes
+
+| Exit Code | Meaning |
+|---|---|
+| `0` | Success. |
+| `1` | Scaffold error. |
+| `2` | Command-line syntax error. |
+
+### Output Streams
+
+- **stdout**: help text when `--help` is invoked.
+- **stderr**: error diagnostics.
+
+---
+
+## `tools/validate/check_changelog.py`
+
+Verify that PRs modifying fixtures, schemas, or tools add a changelog fragment (F-055).
+
+### Synopsis
+
+```bash
+python3 tools/validate/check_changelog.py [--files FLAG_FILES ...] [--base REF] [--stdin] [--label LABELS] [--labels LABELS_STR] [--event-path PATH] [--summary-file FILE] [--repo-root DIR] [files ...]
+```
+
+### Options
+
+- `-h`, `--help`: show this help message and exit
+- `--base REF`: git base reference to diff against (an explicitly supplied reference is authoritative)
+- `--stdin`: read list of changed file paths from stdin
+- `files ...`: changed file paths to validate
+
+### Exit Codes
+
+| Exit Code | Meaning |
+|---|---|
+| `0` | Success. |
+| `1` | Check failure. |
+| `2` | Command-line syntax error. |
+
+### Output Streams
+
+- **stdout**: help text when `--help` is invoked.
+- **stderr**: error diagnostics.
+
+---
+
+## `tools/validate/check_root_files.py`
+
+Verify that no stray or unexpected files exist in the repository root.
+
+### Synopsis
+
+```bash
+python3 tools/validate/check_root_files.py [--root ROOT]
+```
+
+### Options
+
+- `-h`, `--help`: show this help message and exit
+- `--root ROOT`: path to repository root
+
+### Exit Codes
+
+| Exit Code | Meaning |
+|---|---|
+| `0` | Success. |
+| `1` | Root file check failure. |
+| `2` | Command-line syntax error. |
+
+### Output Streams
+
+- **stdout**: help text when `--help` is invoked.
+- **stderr**: error diagnostics.
+
+---
+
+## `tools/validate/check_source_links.py`
+
+Check links in fixture `source_reference` fields and header comments on a schedule.
+
+### Synopsis
+
+```bash
+python3 tools/validate/check_source_links.py [--timeout TIMEOUT] [--max-redirects MAX_REDIRECTS] [--summary-file SUMMARY_FILE] [roots ...]
+```
+
+### Options
+
+- `-h`, `--help`: show this help message and exit
+- `--timeout TIMEOUT`: request timeout in seconds (default: 10.0s)
+- `--max-redirects MAX_REDIRECTS`: maximum number of redirects (default: 5)
+- `--summary-file SUMMARY_FILE`: optional path to append the markdown table
+- `roots ...`: directories or `.toml` files to scan (default: `protocol-*` directories)
+
+### Exit Codes
+
+| Exit Code | Meaning |
+|---|---|
+| `0` | Success. |
+| `1` | Link check failure. |
+| `2` | Command-line syntax error. |
+
+### Output Streams
+
+- **stdout**: help text when `--help` is invoked.
+- **stderr**: error diagnostics.
 
 ---
 

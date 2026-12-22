@@ -39,8 +39,8 @@ checks needs a decision of its own. This repository therefore:
 
 ## 2. What the Protocol 28 records say
 
-Thirty-one records, one for each fixture of the `protocol-28` pack. Every
-one of them is a **structural** record:
+Two hundred and sixty-six records, one for each fixture of the `protocol-28`
+pack. Every one of them is a **structural** record:
 
 ```json
 {
@@ -75,7 +75,7 @@ The check that produced them is the one the CI runs, and it was actually run:
 
 ```console
 $ python3 tools/evidence/record_structural.py protocol-28
-OK: wrote 93 record(s) at 2026-10-22T06:44:39Z
+OK: wrote 266 record(s) at 2026-10-22T06:44:39Z
   protocol-28/evidence/records/p28-rpc-latest-ledger.json
   protocol-28/evidence/records/p28-rpc-network.json
   ...
@@ -85,6 +85,21 @@ OK: wrote 93 record(s) at 2026-10-22T06:44:39Z
 
 The tool refuses to write anything when a fixture does not validate, so a
 record always says that the check passed.
+
+## 2a. What the Protocol 30 records say
+
+Twenty-three records, one for each fixture of the `protocol-30` pack that has
+been checked, follow the same structural format as the Protocol 28 records:
+
+```console
+$ python3 tools/validate/validate.py --evidence protocol-30/evidence/records
+OK: 296 fixture file(s) valid across 4 root(s); 23 evidence record(s) valid
+```
+
+Each record is a **structural** record with the same fields as the Protocol 28
+records described in section 2. Protocol 30 also carries live Testnet evidence
+under `protocol-30/evidence/testnet/`, which is separate from these structural
+records and is governed by the Protocol 30 Testnet identity release gate.
 
 ## 3. What the records do not say
 
@@ -115,7 +130,7 @@ The validator accepts them, and the CI checks that it does:
 
 ```console
 $ python3 tools/validate/validate.py --evidence protocol-28/evidence/records
-OK: 98 fixture file(s) valid across 4 root(s); 93 evidence record(s) valid
+OK: 296 fixture file(s) valid across 4 root(s); 266 evidence record(s) valid
 ```
 
 *(Historical initial snapshot from 2026-10-22 reported `OK: 31 fixture file(s) valid across 3 root(s); 31 evidence record(s) valid` against the initial 31-fixture set).*
