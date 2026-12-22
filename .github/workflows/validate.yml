@@ -155,14 +155,15 @@ jobs:
   validate-matrix:
     # Cross-platform and multi-Python matrix (issue #330). Validates that
     # the fixture pack, tooling, and test suite remain fully compatible across
-    # Windows, macOS, and newer Python versions (3.12, 3.13, 3.14; 3.14 since
-    # #710).
+    # Windows and newer Python versions (3.12, 3.13, 3.14; 3.14 since #710).
+    # macOS is tested in a separate scheduled workflow (macos-compat.yml) to
+    # avoid runner-availability delays on pull requests.
     #
     # While the primary `validate` job pins Python 3.11.16 on ubuntu-latest,
     # CPython 3.11.10+ is in source-only security-fix status; actions/python-versions
-    # does not build Windows or macOS installer binaries for 3.11.16. "3.11"
-    # is used for windows-latest and macos-latest so setup-python resolves to
-    # the latest available prebuilt 3.11 binary on those platforms.
+    # does not build Windows installer binaries for 3.11.16. "3.11"
+    # is used for windows-latest so setup-python resolves to the latest
+    # available prebuilt 3.11 binary on that platform.
     if: github.event_name != 'schedule'
     runs-on: ${{ matrix.os }}
     # Bounded so a stuck step cannot hold a runner for the 360-minute default: the four matrix legs run the full suite.
@@ -172,8 +173,6 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            python-version: "3.11"
-          - os: macos-latest
             python-version: "3.11"
           - os: ubuntu-latest
             python-version: "3.12"
