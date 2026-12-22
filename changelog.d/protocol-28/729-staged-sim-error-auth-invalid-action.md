@@ -1,0 +1,1 @@
+- Add a staged `p28-soroban-sim-error-auth-invalid-action` fixture recording a live `Error(Auth, InvalidAction)` (`SCE_AUTH`) from `simulateTransaction` in enforcing auth mode, verified offline by the simulation-error test suite. It stays outside the shipped pack until `canary-soroban` can request `authMode = "enforce"` (#729).

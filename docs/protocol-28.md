@@ -531,6 +531,13 @@ fixtures exactly as it does to the existing ones.
   `Error(Budget, ExceededLimit)` vector and a `restorePreamble` response vector
   are also staged under `tests/vectors/resource_estimation/` (added for issue
   #732), but neither is a live observation and neither ships in `protocol-28/`.
+- **Authorization failures.** `Error(Auth, InvalidAction)` was observed live on
+  2026-12-22 UTC by calling `transfer()` on the reserved SAC with no
+  authorization entry, but only with `authMode = "enforce"`. `canary-soroban`
+  sends neither `authMode` nor authorization entries, so RPC defaults to
+  recording mode and the same call succeeds. The fixture is therefore staged
+  under [`tests/vectors/simulation_auth/`](../tests/vectors/simulation_auth/)
+  (issue #729), whose README records the promotion criteria.
 
 ## Soroban simulation auth and resource estimation
 
