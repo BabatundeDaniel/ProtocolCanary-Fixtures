@@ -27,9 +27,11 @@ from unittest.mock import Mock, patch
 
 from tools.validate.check_source_links import (
     DEFAULT_MAX_REDIRECTS,
+    DEFAULT_TIMEOUT,
     AddressPolicy,
     CheckResult,
     _PinnedHTTPSConnection,
+    build_parser,
     check_link,
     clean_comment_url,
     extract_links_from_file,
@@ -1090,6 +1092,45 @@ class NonPublicDestinationTests(unittest.TestCase):
         conn._tunnel.assert_called_once_with()
         context.wrap_socket.assert_called_once_with(fake_sock, server_hostname="proxy.internal")
         self.assertIs(conn.sock, wrapped_sock)
+
+
+class CliBoundsTests(unittest.TestCase):
+    """Issue #794: CLI bounds are enforced at argument parsing."""
+
+    def test_defaults_and_valid_boundaries_are_accepted(self) -> None:
+        parser = build_parser()
+        defaults = parser.parse_args([])
+        self.assertEqual(defaults.timeout, DEFAULT_TIMEOUT)
+        self.assertEqual(defaults.max_redirects, DEFAULT_MAX_REDIRECTS)
+
+        parsed = parser.parse_args(["--timeout", "0.001", "--max-redirects", "0"])
+        self.assertEqual(parsed.timeout, 0.001)
+        self.assertEqual(parsed.max_redirects, 0)
+
+        parsed = parser.parse_args(["--timeout", "15", "--max-redirects", "10"])
+        self.assertEqual(parsed.timeout, 15.0)
+        self.assertEqual(parsed.max_redirects, 10)
+
+    def test_invalid_bounds_are_rejected_by_the_parser(self) -> None:
+        parser = build_parser()
+        for argv in (
+            ["--timeout", "0"],
+            ["--timeout", "-1"],
+            ["--timeout", "nan"],
+            ["--timeout", "inf"],
+            ["--timeout", "-inf"],
+            ["--timeout", "abc"],
+            ["--max-redirects", "-1"],
+            ["--max-redirects", "abc"],
+            ["--max-redirects", "1.5"],
+        ):
+            with self.subTest(argv=argv):
+                stderr = io.StringIO()
+                with patch("sys.stderr", stderr):
+                    with self.assertRaises(SystemExit) as caught:
+                        parser.parse_args(argv)
+                self.assertEqual(caught.exception.code, 2)
+                self.assertIn("usage:", stderr.getvalue())
 
 
 class MarkdownTableEscapingTests(unittest.TestCase):

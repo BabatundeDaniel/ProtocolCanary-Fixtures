@@ -26,6 +26,7 @@ import errno
 import http.client
 import ipaddress
 import json
+import math
 import os
 import re
 import socket
@@ -787,6 +788,28 @@ def generate_markdown_table(rows: list[tuple[str, str, CheckResult]]) -> str:
     return "\n".join(lines)
 
 
+def _positive_finite_timeout(value: str) -> float:
+    """argparse type for ``--timeout``: a finite number greater than zero."""
+    try:
+        parsed = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid timeout value: {value!r}") from None
+    if not math.isfinite(parsed) or parsed <= 0:
+        raise argparse.ArgumentTypeError("timeout must be a finite number greater than 0")
+    return parsed
+
+
+def _non_negative_redirect_count(value: str) -> int:
+    """argparse type for ``--max-redirects``: an integer of at least zero."""
+    try:
+        parsed = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid redirect count: {value!r}") from None
+    if parsed < 0:
+        raise argparse.ArgumentTypeError("max-redirects must be 0 or greater")
+    return parsed
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Check links in fixture source_reference fields and header comments on a schedule."
@@ -798,15 +821,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--timeout",
-        type=float,
+        type=_positive_finite_timeout,
         default=DEFAULT_TIMEOUT,
-        help=f"Request timeout in seconds (default: {DEFAULT_TIMEOUT}s)",
+        help=f"Request timeout in seconds, greater than 0 (default: {DEFAULT_TIMEOUT}s)",
     )
     parser.add_argument(
         "--max-redirects",
-        type=int,
+        type=_non_negative_redirect_count,
         default=DEFAULT_MAX_REDIRECTS,
-        help=f"Maximum number of redirects to follow (default: {DEFAULT_MAX_REDIRECTS})",
+        help=(
+            "Maximum number of redirects to follow, 0 or greater "
+            f"(default: {DEFAULT_MAX_REDIRECTS})"
+        ),
     )
     parser.add_argument(
         "--summary-file",

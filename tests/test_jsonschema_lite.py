@@ -565,3 +565,138 @@ class RegistrySchemaTests(unittest.TestCase):
         self.assertIn("$.fixtures[0].path", text)
         self.assertIn("$.packDigest", text)
         self.assertIn("does not match pattern", text)
+
+
+class MalformedConstraintTypeTests(unittest.TestCase):
+    """Issue #796: malformed keyword values are SchemaError, not TypeError."""
+
+    def assert_schema_error(self, document, schema, path: str) -> None:
+        with self.assertRaises(lite.SchemaError) as caught:
+            lite.validate(document, schema)
+        self.assertIn(path, str(caught.exception))
+
+    def test_non_integer_length_bounds(self) -> None:
+        for keyword in ("minLength", "maxLength", "minItems", "maxItems", "minProperties"):
+            for value in ("1", 1.5, True, -1, None, []):
+                with self.subTest(keyword=keyword, value=value):
+                    self.assert_schema_error("x", {keyword: value}, f"$.{keyword}")
+
+    def test_non_numeric_and_boolean_numeric_bounds(self) -> None:
+        for keyword in ("minimum", "maximum"):
+            for value in (True, False, "0", None, [], float("nan"), float("inf")):
+                with self.subTest(keyword=keyword, value=value):
+                    self.assert_schema_error(0, {keyword: value}, f"$.{keyword}")
+
+    def test_malformed_constraint_path_is_the_schema_path(self) -> None:
+        schema = {
+            "type": "object",
+            "properties": {"id": {"type": "string", "minLength": "2"}},
+        }
+        self.assert_schema_error({"id": "a"}, schema, "$.properties.id")
+
+    def test_malformed_non_numeric_keyword_values(self) -> None:
+        self.assert_schema_error(1, {"pattern": 3}, "$.pattern")
+        self.assert_schema_error(1, {"patternProperties": []}, "$.patternProperties")
+        self.assert_schema_error(1, {"properties": []}, "$.properties")
+        self.assert_schema_error({}, {"required": "x"}, "$.required")
+        self.assert_schema_error(1, {"enum": "x"}, "$.enum")
+        self.assert_schema_error([], {"uniqueItems": "yes"}, "$.uniqueItems")
+        self.assert_schema_error(1, {"type": []}, "$.type")
+        self.assert_schema_error(1, {"type": 3}, "$.type")
+        self.assert_schema_error(1, {"items": 3}, "$.items")
+        self.assert_schema_error(1, {"$ref": 3}, "$ref")
+
+    def test_valid_and_boundary_constraints_still_work(self) -> None:
+        self.assertEqual(lite.validate("", {"minLength": 0}), [])
+        self.assertEqual(lite.validate(0, {"minimum": 0, "maximum": 0}), [])
+        self.assertEqual(lite.validate(0, {"minimum": -1.5, "maximum": 0.5}), [])
+        self.assertEqual(lite.validate([], {"minItems": 0, "maxItems": 0}), [])
+        self.assertEqual(lite.validate({}, {"minProperties": 0}), [])
+        self.assertEqual(lite.validate([1], {"uniqueItems": True}), [])
+
+
+class RefResolutionTests(unittest.TestCase):
+    """Issue #795: JSON Pointer arrays, empty segments, and $ref cycles."""
+
+    def test_ref_into_a_list_uses_the_numeric_index(self) -> None:
+        schema = {
+            "$defs": {"choice": [{"type": "string"}, {"type": "integer"}]},
+            "$ref": "#/$defs/choice/1",
+        }
+        self.assertEqual(lite.validate(1, schema), [])
+        errors = lite.validate("x", schema)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("expected integer", errors[0])
+
+    def test_ref_into_a_list_rejects_bad_or_missing_indices(self) -> None:
+        for pointer in (
+            "#/$defs/choice/2",
+            "#/$defs/choice/-",
+            "#/$defs/choice/01",
+            "#/$defs/choice/x",
+        ):
+            with self.subTest(pointer=pointer):
+                with self.assertRaises(lite.SchemaError):
+                    lite.validate(1, {"$defs": {"choice": [True]}, "$ref": pointer})
+
+    def test_ref_keeps_empty_pointer_segments(self) -> None:
+        schema = {
+            "$defs": {"": {"type": "string"}},
+            "$ref": "#/$defs/",
+        }
+        self.assertEqual(lite.validate("x", schema), [])
+        self.assertNotEqual(lite.validate(1, schema), [])
+
+        nested_empty = {
+            "$defs": {"outer": {"": {"type": "string"}}},
+            "$ref": "#/$defs/outer/",
+        }
+        self.assertEqual(lite.validate("x", nested_empty), [])
+        self.assertNotEqual(lite.validate(1, nested_empty), [])
+
+        root = {"": "empty-key-target"}
+        self.assertEqual(lite._resolve("#/", root), "empty-key-target")
+        self.assertIs(lite._resolve("#", root), root)
+
+    def test_invalid_pointer_syntax_is_a_schema_error(self) -> None:
+        for pointer in ("#not-a-pointer", "#/$defs"):
+            with self.subTest(pointer=pointer):
+                with self.assertRaises(lite.SchemaError):
+                    lite.validate(1, {"$defs": {"x": True}, "$ref": pointer})
+
+    def test_self_and_mutual_ref_cycles_raise_schema_error(self) -> None:
+        cases = {
+            "self": {"$ref": "#"},
+            "direct": {"$defs": {"a": {"$ref": "#/$defs/a"}}, "$ref": "#/$defs/a"},
+            "mutual": {
+                "$defs": {
+                    "a": {"$ref": "#/$defs/b"},
+                    "b": {"$ref": "#/$defs/a"},
+                },
+                "$ref": "#/$defs/a",
+            },
+            "via_all_of": {
+                "$defs": {"a": {"allOf": [{"$ref": "#/$defs/a"}]}},
+                "$ref": "#/$defs/a",
+            },
+        }
+        for name, schema in cases.items():
+            with self.subTest(case=name):
+                with self.assertRaises(lite.SchemaError) as caught:
+                    lite.validate(1, schema)
+                self.assertIn("cycle", str(caught.exception))
+
+    def test_recursive_ref_through_a_child_property_is_still_valid(self) -> None:
+        schema = {
+            "$defs": {
+                "node": {
+                    "type": "object",
+                    "properties": {"next": {"$ref": "#/$defs/node"}},
+                }
+            },
+            "$ref": "#/$defs/node",
+        }
+        self.assertEqual(lite.validate({"next": {"next": {}}}, schema), [])
+        errors = lite.validate({"next": {"next": 1}}, schema)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("$.next.next", errors[0])

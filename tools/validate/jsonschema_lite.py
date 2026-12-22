@@ -44,6 +44,7 @@ Usage:
 from __future__ import annotations
 
 import calendar
+import math
 import re
 from functools import lru_cache
 from typing import Any
@@ -221,15 +222,35 @@ def _type_name(value: Any) -> str:
     return type(value).__name__
 
 
-def _resolve(ref: str, root: dict) -> Any:
+def _resolve(ref: Any, root: dict, schema_path: str = "$") -> Any:
+    where = _where(schema_path)
+    if not isinstance(ref, str):
+        raise SchemaError(f"$ref must be a string at {where}, got {ref!r}")
     if not ref.startswith("#"):
-        raise SchemaError(f"only local $ref pointers are supported, got {ref!r}")
+        raise SchemaError(f"only local $ref pointers are supported at {where}, got {ref!r}")
+    if ref == "#":
+        return root
+    if not ref.startswith("#/"):
+        raise SchemaError(f"$ref {ref!r} is not a valid JSON Pointer at {where}")
     node: Any = root
-    for part in [p for p in ref[1:].split("/") if p]:
-        part = part.replace("~1", "/").replace("~0", "~")
-        if not isinstance(node, dict) or part not in node:
-            raise SchemaError(f"$ref {ref!r} does not resolve")
-        node = node[part]
+    # Split after the leading slash and keep empty segments: a pointer such as
+    # ``#/`` names the empty-string member, not the root, and ``#/a/`` names
+    # ``a`` followed by the empty-string member.
+    for raw_part in ref[2:].split("/"):
+        part = raw_part.replace("~1", "/").replace("~0", "~")
+        if isinstance(node, dict):
+            if part not in node:
+                raise SchemaError(f"$ref {ref!r} does not resolve at {where}")
+            node = node[part]
+        elif isinstance(node, list):
+            if not part.isdigit() or (part != "0" and part.startswith("0")):
+                raise SchemaError(f"$ref {ref!r} does not resolve at {where}")
+            index = int(part)
+            if index >= len(node):
+                raise SchemaError(f"$ref {ref!r} does not resolve at {where}")
+            node = node[index]
+        else:
+            raise SchemaError(f"$ref {ref!r} does not resolve at {where}")
     return node
 
 
@@ -237,8 +258,111 @@ def _where(path: str) -> str:
     return path or "$"
 
 
+def _is_integer(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_finite_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _validate_keyword_values(schema: dict, schema_path: str) -> None:
+    """Reject malformed keyword values with the schema path in the error."""
+    where = _where(schema_path)
+
+    def keyword_path(keyword: str) -> str:
+        return f"{where}.{keyword}"
+
+    if "type" in schema:
+        wanted = schema["type"]
+        names = wanted if isinstance(wanted, list) else [wanted]
+        if not isinstance(wanted, (str, list)) or not names:
+            raise SchemaError(
+                f"type must be a string or a non-empty list of strings at "
+                f"{keyword_path('type')}, got {wanted!r}"
+            )
+        for name in names:
+            if not isinstance(name, str):
+                raise SchemaError(
+                    f"type names must be strings at {keyword_path('type')}, got {name!r}"
+                )
+            if name not in _JSON_TYPES:
+                raise SchemaError(f"unknown JSON type {name!r} at {keyword_path('type')}")
+
+    if "pattern" in schema and not isinstance(schema["pattern"], str):
+        raise SchemaError(
+            f"pattern must be a string at {keyword_path('pattern')}, got {schema['pattern']!r}"
+        )
+
+    for keyword in ("properties", "patternProperties"):
+        if keyword in schema:
+            mapping = schema[keyword]
+            if not isinstance(mapping, dict):
+                raise SchemaError(
+                    f"{keyword} must be an object at {keyword_path(keyword)}, got {mapping!r}"
+                )
+            for key in mapping:
+                if not isinstance(key, str):
+                    raise SchemaError(
+                        f"{keyword} keys must be strings at {keyword_path(keyword)}, got {key!r}"
+                    )
+
+    if "required" in schema:
+        required = schema["required"]
+        if not isinstance(required, list) or any(not isinstance(name, str) for name in required):
+            raise SchemaError(
+                f"required must be a list of strings at {keyword_path('required')}, "
+                f"got {required!r}"
+            )
+
+    if "enum" in schema and not isinstance(schema["enum"], list):
+        raise SchemaError(f"enum must be a list at {keyword_path('enum')}, got {schema['enum']!r}")
+
+    for keyword in (
+        "minLength",
+        "maxLength",
+        "minItems",
+        "maxItems",
+        "minProperties",
+    ):
+        if keyword in schema:
+            bound = schema[keyword]
+            if not _is_integer(bound) or bound < 0:
+                raise SchemaError(
+                    f"{keyword} must be a non-negative integer at "
+                    f"{keyword_path(keyword)}, got {bound!r}"
+                )
+
+    for keyword in ("minimum", "maximum"):
+        if keyword in schema:
+            bound = schema[keyword]
+            if not _is_finite_number(bound):
+                raise SchemaError(
+                    f"{keyword} must be a finite number at {keyword_path(keyword)}, got {bound!r}"
+                )
+
+    if "uniqueItems" in schema and not isinstance(schema["uniqueItems"], bool):
+        raise SchemaError(
+            f"uniqueItems must be a boolean at {keyword_path('uniqueItems')}, "
+            f"got {schema['uniqueItems']!r}"
+        )
+
+    for keyword in ("items", "additionalProperties"):
+        if keyword in schema and not isinstance(schema[keyword], (dict, bool)):
+            raise SchemaError(
+                f"a schema must be an object or a boolean at {keyword_path(keyword)}, "
+                f"got {schema[keyword]!r}"
+            )
+
+
 def _check(
-    value: Any, schema: Any, root: dict, path: str, errors: list[str], schema_path: str = "$"
+    value: Any,
+    schema: Any,
+    root: dict,
+    path: str,
+    errors: list[str],
+    schema_path: str = "$",
+    ref_stack: tuple[str, ...] = (),
 ) -> None:
     if schema is True:
         return
@@ -257,6 +381,8 @@ def _check(
             "implement them in tools/validate/jsonschema_lite.py before using them"
         )
 
+    _validate_keyword_values(schema, schema_path)
+
     if "pattern" in schema:
         _compile_pattern(schema["pattern"], path)
     if "format" in schema and (
@@ -270,7 +396,22 @@ def _check(
         _compile_pattern(pattern, path)
 
     if "$ref" in schema:
-        _check(value, _resolve(schema["$ref"], root), root, path, errors, schema_path)
+        ref = schema["$ref"]
+        if not isinstance(ref, str):
+            raise SchemaError(f"$ref must be a string at {_where(schema_path)}.$ref, got {ref!r}")
+        if ref in ref_stack:
+            chain = " -> ".join((*ref_stack, ref))
+            raise SchemaError(f"$ref cycle detected at {_where(schema_path)}: {chain}")
+        resolved = _resolve(ref, root, schema_path)
+        _check(
+            value,
+            resolved,
+            root,
+            path,
+            errors,
+            schema_path,
+            (*ref_stack, ref),
+        )
 
     if "type" in schema:
         wanted = schema["type"] if isinstance(schema["type"], list) else [schema["type"]]
@@ -389,14 +530,22 @@ def _check(
                     f"allOf entries must be schemas (objects or booleans) at "
                     f"{_where(sub_path)}, got {subschema!r}"
                 )
-            _check(value, subschema, root, path, errors, sub_path)
+            _check(value, subschema, root, path, errors, sub_path, ref_stack)
 
     if "anyOf" in schema:
         alternatives = _subschema_list(schema["anyOf"], f"{schema_path}.anyOf", "anyOf")
         failures: list[str] = []
         for index, alternative in enumerate(alternatives):
             branch: list[str] = []
-            _check(value, alternative, root, path, branch, f"{schema_path}.anyOf[{index}]")
+            _check(
+                value,
+                alternative,
+                root,
+                path,
+                branch,
+                f"{schema_path}.anyOf[{index}]",
+                ref_stack,
+            )
             if not branch:
                 break
             failures.append(branch[0])
@@ -411,7 +560,7 @@ def _check(
         # The if schema is only a test: its errors go to a scratch list and
         # are never reported themselves.
         probe: list[str] = []
-        _check(value, condition, root, path, probe, f"{schema_path}.if")
+        _check(value, condition, root, path, probe, f"{schema_path}.if", ref_stack)
         branch_name = "then" if not probe else "else"
         if branch_name in schema:
             branch_path = f"{schema_path}.{branch_name}"
@@ -422,6 +571,7 @@ def _check(
                 path,
                 errors,
                 branch_path,
+                ref_stack,
             )
 
 
