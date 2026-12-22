@@ -1,0 +1,95 @@
+name: macOS Compatibility Tests
+
+# macOS runner availability on the free tier is limited and can delay
+# pull-request feedback. The required PR checks (validate.yml) run on Ubuntu
+# and Windows; this workflow runs the same validation and archive-baseline
+# suites on macOS on a weekly schedule and on-demand, so macOS regressions
+# are still caught without blocking day-to-day development.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * 1" # Weekly on Monday at 04:00 UTC
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate-matrix:
+    name: validate (macos-latest, python ${{ matrix.python-version }})
+    runs-on: macos-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11"]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Structural fixture validation
+        run: python3 tools/validate/validate.py
+
+      - name: Verification records are valid
+        run: python3 tools/validate/validate.py --evidence protocol-28/evidence/records --evidence protocol-30/evidence/records
+
+      - name: Generated registries are deterministic and match their packs
+        run: python3 tools/registry/check_all.py protocol-28 protocol-29 protocol-30
+
+      - name: Repository tests
+        run: python3 -u -m unittest discover tests -v
+
+  archive-digests:
+    name: archive digests (macos-latest, ${{ matrix.pack }}, python ${{ matrix.python-version }})
+    runs-on: macos-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        pack: ["protocol-28", "protocol-29", "protocol-30"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Build the archive and compute both digests
+        shell: bash
+        run: |
+          if command -v python3 >/dev/null 2>&1; then
+            PY=python3
+          else
+            PY=python
+          fi
+          "$PY" tools/pack/archive_digests.py build \
+            --pack "${{ matrix.pack }}" \
+            --version 0.0.0 \
+            --cell "macos-latest-py${{ matrix.python-version }}" \
+            --output digests.json \
+            --stream stream.tar
+
+      - name: Upload the digests of this cell
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digests-${{ matrix.pack }}-macos-latest-py${{ matrix.python-version }}
+          path: |
+            digests.json
+            stream.tar
+          if-no-files-found: error
+          retention-days: 30
