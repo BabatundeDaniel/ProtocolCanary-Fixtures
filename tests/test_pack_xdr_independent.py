@@ -137,6 +137,15 @@ class PackXdrIndependentTests(unittest.TestCase):
             },
             executed.get(("LedgerEntry", "roundtrip"), set()),
         )
+        # ContractExecutable must also go through xdr_codec, and the Protocol 30
+        # CAP-84 muxed-contract owner entries must be among them (issue #705).
+        self.assertLessEqual(
+            {
+                "p30-xdr-cap0084-contract-executable-external-ref-muxed-owner-id-zero",
+                "p30-xdr-cap0084-contract-executable-external-ref-muxed-owner-id-u64-max",
+            },
+            executed.get(("ContractExecutable", "roundtrip"), set()),
+        )
 
         print(f"Verified {tested_count} pack XDR fixture(s) against independent codec")
 
