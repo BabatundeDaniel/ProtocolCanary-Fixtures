@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "id": "p30-cap0084-muxed-contract-address-w-strkey",
+  "protocol": 30,
+  "strkey": "WAAAAAAAAAAAAKQBAIBQIBIGA4EASCQLBQGQ4DYQCEJBGFAVCYLRQGI2DMOB2HQ7ED2AM",
+  "decoded": {
+    "muxedId": 42,
+    "contractIdHex": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20"
+  },
+  "sourceReference": "https://github.com/stellar/stellar-protocol/blob/1ae39233055a0fb94bb737650a39ede8d77d924c/core/cap-0084.md",
+  "strkeyEncodingReference": "https://github.com/stellar/rs-stellar-strkey/blob/b1c198b2fd9385bce6b496b8ae94098fc5c00216/src/strkey.rs#L824"
+}

@@ -38,6 +38,34 @@ No ledger number, fee value or timestamp is pinned, nothing inside the fee
 distributions is checked, and a matching shape is not Protocol 30
 compatibility.
 
+## Latest-ledger response shape
+
+`p30-rpc-get-latest-ledger-protocol-30` calls the documented read-only
+`getLatestLedger` method. It checks that `protocolVersion` is 30, `id` is a
+string, and `sequence` is numeric. It intentionally does not pin the ledger
+hash or sequence value because both change as Testnet advances. A match proves
+only those fields at the captured endpoint and time; it does not establish
+complete Protocol 30 RPC compatibility.
+
+## CAP-84 W-StrKey vector
+
+`protocol-30/soroban-vectors/p30-cap0084-muxed-contract-address.json` records
+one deterministic CAP-84 W-StrKey and its decoded fields. Its muxed ID is 42
+and its contract ID is the byte sequence `01` through `20`; the independently
+checked StrKey has the `W` version and a valid CRC-16 checksum. This vector
+documents and tests the address-to-`ScVal::Address::MuxedContract` shape.
+
+The fixture pack does not yet include a Soroban simulation fixture for this
+argument: the fixture authoring environment could not resolve the public
+Testnet RPC endpoint to establish and record a reproducible read-only
+simulation outcome. Protocol-Canary's builder now supports W-address
+arguments (see [#850](https://github.com/StellarCanary/Protocol-Canary/issues/850)
+and [PR #1032](https://github.com/StellarCanary/Protocol-Canary/pull/1032)),
+but the offline vector does not claim that a host accepts the address or that
+a particular contract returns a particular result. Add a runtime fixture only
+after a fresh observation can be captured and independently matched; do not
+infer a simulation error from the structural encoding.
+
 ## Paged response shapes
 
 The same run checks one bounded page of two more methods:

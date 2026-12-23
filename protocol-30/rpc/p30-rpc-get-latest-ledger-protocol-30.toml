@@ -1,0 +1,32 @@
+# Protocol 30 latest-ledger response shape.
+#
+# This read-only fixture checks only stable fields in the documented
+# getLatestLedger response. Ledger sequence and hash values are deliberately
+# not pinned because they change as the network advances.
+#
+# Reference:
+# https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getLatestLedger
+
+id = "p30-rpc-get-latest-ledger-protocol-30"
+protocol = 30
+surface = "rpc"
+category = "ledger"
+description = "getLatestLedger reports protocol 30 with a ledger hash and numeric sequence"
+source_reference = "https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getLatestLedger"
+
+method = "get-latest-ledger"
+
+[[assert]]
+kind = "field-type"
+field = "sequence"
+expected_type = "number"
+
+[[assert]]
+kind = "field-equals"
+field = "protocolVersion"
+value = 30
+
+[[assert]]
+kind = "field-type"
+field = "id"
+expected_type = "string"

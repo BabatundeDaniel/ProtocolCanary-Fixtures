@@ -26,6 +26,7 @@ PACK29 = ROOT / "protocol-29"
 FIXTURE = PACK30 / "rpc" / "p30-rpc-version-info-protocol-30.toml"
 HEALTH_FIXTURE = PACK30 / "rpc" / "p30-rpc-health-shape.toml"
 FEE_STATS_FIXTURE = PACK30 / "rpc" / "p30-rpc-fee-stats-shape.toml"
+LATEST_LEDGER_FIXTURE = PACK30 / "rpc" / "p30-rpc-get-latest-ledger-protocol-30.toml"
 PAGED_FIXTURES = {
     "p30-rpc-get-ledgers-bounded-page": ("get-ledgers", "ledgers"),
     "p30-rpc-get-transactions-bounded-page": ("get-transactions", "transactions"),
@@ -33,6 +34,7 @@ PAGED_FIXTURES = {
 LIVE = PACK30 / "evidence" / "live" / "testnet"
 ALL_RPC_IDS = (
     "p30-rpc-version-info-protocol-30",
+    "p30-rpc-get-latest-ledger-protocol-30",
     "p30-rpc-health-shape",
     "p30-rpc-fee-stats-shape",
     "p30-rpc-network",
@@ -63,6 +65,21 @@ class Protocol30TestnetFixtureTests(unittest.TestCase):
         self.assertEqual(data["method"], "get-version-info")
         self.assertEqual(
             data["assert"], [{"kind": "field-equals", "field": "protocolVersion", "value": 30}]
+        )
+
+    def test_latest_ledger_asserts_only_stable_response_fields(self) -> None:
+        data = tomllib.loads(LATEST_LEDGER_FIXTURE.read_text(encoding="utf-8"))
+        self.assertEqual(data["id"], "p30-rpc-get-latest-ledger-protocol-30")
+        self.assertEqual(data["protocol"], 30)
+        self.assertEqual(data["surface"], "rpc")
+        self.assertEqual(data["method"], "get-latest-ledger")
+        self.assertEqual(
+            data["assert"],
+            [
+                {"kind": "field-type", "field": "sequence", "expected_type": "number"},
+                {"kind": "field-equals", "field": "protocolVersion", "value": 30},
+                {"kind": "field-type", "field": "id", "expected_type": "string"},
+            ],
         )
 
     def test_registry_pins_fixture_bytes(self) -> None:
@@ -213,6 +230,32 @@ class Protocol30TestnetFixtureTests(unittest.TestCase):
             {fixture_id: outcome for fixture_id, outcome, _ in result.outcomes},
             dict.fromkeys(ALL_RPC_IDS, "matched"),
         )
+
+    def test_latest_ledger_mock_capture_binds_response_and_fixture(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, mock_rpc.MockRpcServer(protocol=30) as server:
+            output = Path(tmp)
+            result = capture_live.run(PACK30, output_dir=output, local_endpoint=server.url)
+            self.assertEqual(result.failures, [])
+            record_path = (
+                output / "records" / ("p30-rpc-get-latest-ledger-protocol-30.live-read-only.json")
+            )
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+            self.assertEqual(record["outcome"], "matched")
+            self.assertEqual(record["network"]["observedProtocol"], 30)
+            self.assertEqual(
+                record["fixtureSha256"],
+                hashlib.sha256(LATEST_LEDGER_FIXTURE.read_bytes()).hexdigest(),
+            )
+            capture = json.loads((output / record["evidenceRef"]).read_text(encoding="utf-8"))
+            self.assertEqual(capture["request"]["method"], "getLatestLedger")
+            self.assertEqual(capture["capturedAt"], record["checkedAt"])
+            self.assertEqual(
+                capture_live.evaluate_asserts(
+                    tomllib.loads(LATEST_LEDGER_FIXTURE.read_text(encoding="utf-8"))["assert"],
+                    capture["response"]["result"],
+                ),
+                [],
+            )
 
     def test_paged_fixtures_are_bounded_and_pin_only_the_request_cursor(self) -> None:
         for fixture_id, (method, listing) in PAGED_FIXTURES.items():

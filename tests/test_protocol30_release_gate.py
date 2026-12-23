@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import hashlib
 import json
 import shutil
 import sys
@@ -41,6 +42,64 @@ class Protocol30ReleaseEvidenceTests(unittest.TestCase):
             records / "p30-rpc-network.live-read-only.json",
             lambda r: r.update(checkedAt=network_time),
         )
+        self.add_latest_ledger_evidence(record_time)
+
+    def add_latest_ledger_evidence(self, checked_at: str) -> None:
+        fixture_path = self.pack_dir / "rpc" / "p30-rpc-get-latest-ledger-protocol-30.toml"
+        capture_path = self.pack_dir / "evidence/live/testnet/captures/get-latest-ledger.json"
+        capture_path.write_text(
+            json.dumps(
+                {
+                    "capturedAt": checked_at,
+                    "endpointHost": "soroban-testnet.stellar.org",
+                    "request": {"jsonrpc": "2.0", "id": 1, "method": "getLatestLedger"},
+                    "response": {
+                        "jsonrpc": "2.0",
+                        "id": 1,
+                        "result": {
+                            "id": "a" * 64,
+                            "protocolVersion": 30,
+                            "sequence": 123,
+                        },
+                    },
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        (self.pack_dir / "evidence/live/testnet/records").mkdir(parents=True, exist_ok=True)
+        record_path = (
+            self.pack_dir
+            / "evidence/live/testnet/records/p30-rpc-get-latest-ledger-protocol-30.live-read-only.json"
+        )
+        record_path.write_text(
+            json.dumps(
+                {
+                    "verificationVersion": 1,
+                    "fixtureId": "p30-rpc-get-latest-ledger-protocol-30",
+                    "fixtureSha256": hashlib.sha256(fixture_path.read_bytes()).hexdigest(),
+                    "method": "live-read-only",
+                    "checkedAt": checked_at,
+                    "verifier": {
+                        "name": "protocolcanary-fixtures-capture-live",
+                        "version": "test",
+                    },
+                    "outcome": "matched",
+                    "network": {
+                        "name": "testnet",
+                        "passphrase": "Test SDF Network ; September 2015",
+                        "observedProtocol": 30,
+                    },
+                    "endpointHost": "soroban-testnet.stellar.org",
+                    "evidenceRef": "protocol-30/evidence/live/testnet/captures/get-latest-ledger.json",
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        self.latest_ledger = capture_path
 
     def mutate(self, path, change):
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -62,6 +121,31 @@ class Protocol30ReleaseEvidenceTests(unittest.TestCase):
                 self.mutate(path, lambda c, key=field: c["response"]["result"].pop(key))
                 self.assert_rejected("does not match its fixture assertion")
             path.write_bytes(original)
+
+    def test_latest_ledger_capture_checks_protocol_and_stable_fields(self):
+        original = self.latest_ledger.read_bytes()
+        mutations = (
+            (
+                "wrong protocol",
+                lambda c: c["response"]["result"].update(protocolVersion=29),
+                "incorrect RPC identity",
+            ),
+            (
+                "non-numeric sequence",
+                lambda c: c["response"]["result"].update(sequence="123"),
+                "does not match its fixture assertion",
+            ),
+            (
+                "non-string hash",
+                lambda c: c["response"]["result"].update(id=123),
+                "does not match its fixture assertion",
+            ),
+        )
+        for name, change, error in mutations:
+            with self.subTest(name=name):
+                self.mutate(self.latest_ledger, change)
+                self.assert_rejected(error)
+            self.latest_ledger.write_bytes(original)
 
     def test_paged_captures_must_answer_the_fixture_request(self):
         changes = {

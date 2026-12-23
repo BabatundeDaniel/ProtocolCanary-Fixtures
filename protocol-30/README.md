@@ -1,9 +1,9 @@
 # Protocol 30 fixture pack
 
 This pack has two separate kinds of evidence: offline structural XDR vectors
-for selected CAP-84 and CAP-88 types, and live Testnet RPC checks of the
-protocol identity, the `getHealth` and `getFeeStats` shapes and two paged
-response shapes.
+for selected CAP-84 and CAP-88 types, a structural CAP-84 W-StrKey vector,
+and live Testnet RPC checks of the protocol identity, the `getLatestLedger`,
+`getHealth` and `getFeeStats` shapes and two paged response shapes.
 The offline vectors are synthetic, deterministic byte encodings. They do not
 come from a network capture and do not establish consensus validity or live
 protocol behavior. The live fixtures verify only the observed RPC protocol
@@ -19,6 +19,7 @@ unchanged.
 | Fixture | Surface | CAP | What it proves |
 | --- | --- | --- | --- |
 | [`p30-rpc-version-info-protocol-30`](rpc/p30-rpc-version-info-protocol-30.toml) | rpc | - | `getVersionInfo.protocolVersion` equals 30 |
+| [`p30-rpc-get-latest-ledger-protocol-30`](rpc/p30-rpc-get-latest-ledger-protocol-30.toml) | rpc | - | `getLatestLedger` reports protocol 30, a string ledger hash and a numeric sequence |
 | [`p30-rpc-health-shape`](rpc/p30-rpc-health-shape.toml) | rpc | - | `getHealth.status` is `healthy`; `latestLedger`, `oldestLedger` and `ledgerRetentionWindow` are integers |
 | [`p30-rpc-fee-stats-shape`](rpc/p30-rpc-fee-stats-shape.toml) | rpc | - | `getFeeStats` has `sorobanInclusionFee` and `inclusionFee` objects and an integer `latestLedger` |
 | [`p30-rpc-get-ledgers-bounded-page`](rpc/p30-rpc-get-ledgers-bounded-page.toml) | rpc | - | `getLedgers` answers a caught-up cursor with an array, integer ledger bounds and the same cursor |
@@ -42,6 +43,15 @@ unchanged.
 
 The `decode-failure` vectors are malformed on purpose. They prove decoder
 rejection only, not how a node treats an invalid ledger value.
+
+The [CAP-84 W-StrKey vector](soroban-vectors/p30-cap0084-muxed-contract-address.json)
+pins one deterministic `W...` address and its decoded muxed ID and contract ID.
+It is structural test data for the `ScVal::Address::MuxedContract` argument
+encoding path, not a Soroban invocation fixture or live host-behavior claim.
+The values use muxed ID 42 and contract ID bytes `01` through `20`; the
+address is encoded according to the pinned `stellar-strkey` implementation.
+See the live-verification guide for why this pack does not currently assert a
+simulation result for the W-address argument.
 
 The paged captures are empty pages, so they do not cover the fields of a ledger
 or transaction record; see

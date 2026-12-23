@@ -6,6 +6,7 @@ They are not Stellar protocol vectors and make no conformance claim.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import tempfile
@@ -44,6 +45,65 @@ def fixture_bytes(fixture_id: str, payload_name: str) -> bytes:
     ).encode()
 
 
+def add_test_latest_ledger_evidence(pack_dir: Path) -> None:
+    """Keep the synthetic base pack valid as its Protocol 30 RPC set grows."""
+    live = pack_dir / "evidence" / "live" / "testnet"
+    capture_path = live / "captures" / "get-latest-ledger.json"
+    network_capture = json.loads(
+        (live / "captures" / "get-network.json").read_text(encoding="utf-8")
+    )
+    checked_at = network_capture["capturedAt"]
+    fixture_path = pack_dir / "rpc" / "p30-rpc-get-latest-ledger-protocol-30.toml"
+    fixture_id = "p30-rpc-get-latest-ledger-protocol-30"
+    capture_path.write_text(
+        json.dumps(
+            {
+                "capturedAt": checked_at,
+                "endpointHost": "soroban-testnet.stellar.org",
+                "request": {"jsonrpc": "2.0", "id": 1, "method": "getLatestLedger"},
+                "response": {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "result": {
+                        "id": "a" * 64,
+                        "protocolVersion": 30,
+                        "sequence": 123,
+                    },
+                },
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    (live / "records" / f"{fixture_id}.live-read-only.json").write_text(
+        json.dumps(
+            {
+                "verificationVersion": 1,
+                "fixtureId": fixture_id,
+                "fixtureSha256": hashlib.sha256(fixture_path.read_bytes()).hexdigest(),
+                "method": "live-read-only",
+                "checkedAt": checked_at,
+                "verifier": {
+                    "name": "protocolcanary-fixtures-capture-live",
+                    "version": "test-only",
+                },
+                "outcome": "matched",
+                "network": {
+                    "name": "testnet",
+                    "passphrase": "Test SDF Network ; September 2015",
+                    "observedProtocol": 30,
+                },
+                "endpointHost": "soroban-testnet.stellar.org",
+                "evidenceRef": "protocol-30/evidence/live/testnet/captures/get-latest-ledger.json",
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+
 class IndependentFixtureContributionTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory(prefix="fixture-contributions-")
@@ -52,6 +112,7 @@ class IndependentFixtureContributionTests(unittest.TestCase):
         self.base = self.root / "base"
         self.base.mkdir()
         shutil.copytree(PACK30, self.base / "protocol-30")
+        add_test_latest_ledger_evidence(self.base / "protocol-30")
         for relative in SHARED_PATHS:
             source = ROOT / relative
             target = self.base / relative

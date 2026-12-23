@@ -479,6 +479,14 @@ _PROTOCOL30_RPC = {
         "getVersionInfo",
         [{"kind": "field-equals", "field": "protocolVersion", "value": 30}],
     ),
+    "get-latest-ledger": (
+        "getLatestLedger",
+        [
+            {"kind": "field-type", "field": "sequence", "expected_type": "number"},
+            {"kind": "field-equals", "field": "protocolVersion", "value": 30},
+            {"kind": "field-type", "field": "id", "expected_type": "string"},
+        ],
+    ),
     "get-health": (
         "getHealth",
         [{"kind": "field-equals", "field": "status", "value": "healthy"}]
@@ -668,9 +676,9 @@ def _check_protocol30_live_evidence(
                 or request.get("id") != response.get("id")
                 or request.get("method") != method
                 or "error" in response
-                # Only these two answers carry a protocol version.
+                # These methods expose protocolVersion in their response contract.
                 or (
-                    method in ("getNetwork", "getVersionInfo")
+                    method in ("getNetwork", "getLatestLedger", "getVersionInfo")
                     and result.get("protocolVersion") != 30
                 )
             ):
