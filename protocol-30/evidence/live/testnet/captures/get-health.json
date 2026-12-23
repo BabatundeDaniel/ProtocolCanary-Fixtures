@@ -1,20 +1,20 @@
 {
-  "capturedAt": "2026-12-20T13:22:44Z",
+  "capturedAt": "2026-12-23T13:43:08Z",
   "endpointHost": "soroban-testnet.stellar.org",
   "request": {
     "jsonrpc": "2.0",
-    "id": 5,
+    "id": 6,
     "method": "getHealth"
   },
   "response": {
     "jsonrpc": "2.0",
-    "id": 5,
+    "id": 6,
     "result": {
       "status": "healthy",
-      "latestLedger": 6349861,
-      "latestLedgerCloseTime": "1797772961",
-      "oldestLedger": 6228902,
-      "oldestLedgerCloseTime": "1797168162",
+      "latestLedger": 6401945,
+      "latestLedgerCloseTime": "1798033383",
+      "oldestLedger": 6280986,
+      "oldestLedgerCloseTime": "1797428584",
       "ledgerRetentionWindow": 120960
     }
   }

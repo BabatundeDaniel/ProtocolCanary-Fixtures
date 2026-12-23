@@ -45,7 +45,12 @@ compatibility.
 string, and `sequence` is numeric. It intentionally does not pin the ledger
 hash or sequence value because both change as Testnet advances. A match proves
 only those fields at the captured endpoint and time; it does not establish
-complete Protocol 30 RPC compatibility.
+complete Protocol 30 RPC compatibility. The fresh matched read-only capture
+and record are `protocol-30/evidence/live/testnet/captures/get-latest-ledger.json`
+and `protocol-30/evidence/live/testnet/records/p30-rpc-get-latest-ledger-protocol-30.live-read-only.json`;
+the capture was made at `2026-12-23T13:43:08Z` against
+`soroban-testnet.stellar.org`, with `getNetwork` reporting Testnet and protocol
+30.
 
 ## CAP-84 W-StrKey vector
 
@@ -56,13 +61,13 @@ checked StrKey has the `W` version and a valid CRC-16 checksum. This vector
 documents and tests the address-to-`ScVal::Address::MuxedContract` shape.
 
 The fixture pack does not yet include a Soroban simulation fixture for this
-argument: the fixture authoring environment could not resolve the public
-Testnet RPC endpoint to establish and record a reproducible read-only
-simulation outcome. Protocol-Canary's builder now supports W-address
-arguments (see [#850](https://github.com/StellarCanary/Protocol-Canary/issues/850)
-and [PR #1032](https://github.com/StellarCanary/Protocol-Canary/pull/1032)),
-but the offline vector does not claim that a host accepts the address or that
-a particular contract returns a particular result. Add a runtime fixture only
+argument: the fixture-authoring environment could not resolve Testnet for a
+`simulateTransaction` probe, so no reproducible W-address simulation result
+was established. Protocol-Canary's builder now supports W-address arguments
+(see [#850](https://github.com/StellarCanary/Protocol-Canary/issues/850) and
+[PR #1032](https://github.com/StellarCanary/Protocol-Canary/pull/1032)), but
+the offline vector does not claim that a host accepts the address or that a
+particular contract returns a particular result. Add a runtime fixture only
 after a fresh observation can be captured and independently matched; do not
 infer a simulation error from the structural encoding.
 

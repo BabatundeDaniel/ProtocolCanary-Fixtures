@@ -1,14 +1,14 @@
 {
-  "capturedAt": "2026-12-20T13:22:45Z",
+  "capturedAt": "2026-12-23T13:43:08Z",
   "endpointHost": "soroban-testnet.stellar.org",
   "request": {
     "jsonrpc": "2.0",
-    "id": 6,
+    "id": 7,
     "method": "getVersionInfo"
   },
   "response": {
     "jsonrpc": "2.0",
-    "id": 6,
+    "id": 7,
     "result": {
       "version": "30.0.1-6b6ec60c8bde5a93984b6290065d3882d384b25d",
       "commitHash": "6b6ec60c8bde5a93984b6290065d3882d384b25d",

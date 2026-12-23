@@ -3,7 +3,7 @@
   "fixtureId": "p30-rpc-network",
   "fixtureSha256": "b9646cd3d226de736d175ba522544bd4cad055557c3ccfe34376877189c58703",
   "method": "live-read-only",
-  "checkedAt": "2026-12-20T13:22:40Z",
+  "checkedAt": "2026-12-23T13:43:07Z",
   "verifier": {
     "name": "protocolcanary-fixtures-capture-live",
     "version": "unknown"

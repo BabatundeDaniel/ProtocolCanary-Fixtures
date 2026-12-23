@@ -3,7 +3,7 @@
   "fixtureId": "p30-rpc-health-shape",
   "fixtureSha256": "46e8155cb507526abec010fdbb31af3ff160e5fb84eaa868b46d8f89c0cf9090",
   "method": "live-read-only",
-  "checkedAt": "2026-12-20T13:22:44Z",
+  "checkedAt": "2026-12-23T13:43:08Z",
   "verifier": {
     "name": "protocolcanary-fixtures-capture-live",
     "version": "unknown"

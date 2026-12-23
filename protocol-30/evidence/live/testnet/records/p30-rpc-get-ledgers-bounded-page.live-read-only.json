@@ -3,7 +3,7 @@
   "fixtureId": "p30-rpc-get-ledgers-bounded-page",
   "fixtureSha256": "51ca946c35628af0c0dab6254ce7e8a7bdfd74fd45a379247f4f6e2779021f30",
   "method": "live-read-only",
-  "checkedAt": "2026-12-20T13:22:42Z",
+  "checkedAt": "2026-12-23T13:43:08Z",
   "verifier": {
     "name": "protocolcanary-fixtures-capture-live",
     "version": "unknown"

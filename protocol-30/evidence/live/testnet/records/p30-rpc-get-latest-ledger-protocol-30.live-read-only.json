@@ -1,0 +1,19 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p30-rpc-get-latest-ledger-protocol-30",
+  "fixtureSha256": "9237825753730a9ea7f68f32b1f5ba457a40c15073bfc5cb2d39a03f23b41710",
+  "method": "live-read-only",
+  "checkedAt": "2026-12-23T13:43:08Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-capture-live",
+    "version": "unknown"
+  },
+  "outcome": "matched",
+  "network": {
+    "name": "testnet",
+    "passphrase": "Test SDF Network ; September 2015",
+    "observedProtocol": 30
+  },
+  "endpointHost": "soroban-testnet.stellar.org",
+  "evidenceRef": "protocol-30/evidence/live/testnet/captures/get-latest-ledger.json"
+}

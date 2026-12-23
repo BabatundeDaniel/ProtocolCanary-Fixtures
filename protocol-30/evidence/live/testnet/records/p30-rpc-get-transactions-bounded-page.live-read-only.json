@@ -3,7 +3,7 @@
   "fixtureId": "p30-rpc-get-transactions-bounded-page",
   "fixtureSha256": "3094d187bab2d4bcc43943c28650f30fe6789f880aacaf3a734e2d4739a0ebb5",
   "method": "live-read-only",
-  "checkedAt": "2026-12-20T13:22:43Z",
+  "checkedAt": "2026-12-23T13:43:08Z",
   "verifier": {
     "name": "protocolcanary-fixtures-capture-live",
     "version": "unknown"

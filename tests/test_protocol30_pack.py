@@ -89,6 +89,7 @@ class Protocol30TestnetFixtureTests(unittest.TestCase):
         self.assertTrue(
             {
                 "p30-rpc-version-info-protocol-30",
+                "p30-rpc-get-latest-ledger-protocol-30",
                 *PAGED_FIXTURES,
                 "p30-xdr-cap0084-muxed-contract-address-roundtrip",
                 "p30-xdr-cap0088-stellar-value-signed-ms-roundtrip",
@@ -99,6 +100,7 @@ class Protocol30TestnetFixtureTests(unittest.TestCase):
         )
         paths = {
             "p30-rpc-version-info-protocol-30": FIXTURE,
+            "p30-rpc-get-latest-ledger-protocol-30": LATEST_LEDGER_FIXTURE,
             "p30-xdr-cap0084-muxed-contract-address-roundtrip": CAP84_FIXTURE,
             "p30-xdr-cap0088-stellar-value-signed-ms-roundtrip": CAP88_SIGNED_FIXTURE,
             "p30-xdr-cap0088-stellar-value-empty-tx-set-ms-roundtrip": CAP88_EMPTY_FIXTURE,
@@ -336,7 +338,7 @@ class Protocol30TestnetFixtureTests(unittest.TestCase):
             )
 
     def test_committed_live_records_match_the_fixtures(self) -> None:
-        for path in (FIXTURE, HEALTH_FIXTURE, FEE_STATS_FIXTURE):
+        for path in (FIXTURE, LATEST_LEDGER_FIXTURE, HEALTH_FIXTURE, FEE_STATS_FIXTURE):
             with self.subTest(fixture=path.stem):
                 data = tomllib.loads(path.read_text(encoding="utf-8"))
                 record = json.loads(
@@ -348,7 +350,10 @@ class Protocol30TestnetFixtureTests(unittest.TestCase):
                 self.assertEqual(
                     record["fixtureSha256"], hashlib.sha256(path.read_bytes()).hexdigest()
                 )
+                self.assertEqual(record["network"]["observedProtocol"], 30)
                 capture = json.loads((ROOT / record["evidenceRef"]).read_text(encoding="utf-8"))
+                if path == LATEST_LEDGER_FIXTURE:
+                    self.assertEqual(capture["request"]["method"], "getLatestLedger")
                 self.assertEqual(capture["capturedAt"], record["checkedAt"])
                 self.assertEqual(
                     capture_live.evaluate_asserts(data["assert"], capture["response"]["result"]),

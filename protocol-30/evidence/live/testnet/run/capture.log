@@ -1,12 +1,19 @@
-Checks: executed=3 passed=3 failed=0 skipped=0
+Checks: executed=7 passed=7 failed=0 skipped=0
 Endpoint: soroban-testnet.stellar.org (testnet)
-Captures: 4
+Captures: 7
   protocol-30/evidence/live/testnet/captures/get-network.json
+  protocol-30/evidence/live/testnet/captures/get-fee-stats.json
+  protocol-30/evidence/live/testnet/captures/get-latest-ledger.json
   protocol-30/evidence/live/testnet/captures/get-ledgers.p30-rpc-get-ledgers-bounded-page.json
   protocol-30/evidence/live/testnet/captures/get-transactions.p30-rpc-get-transactions-bounded-page.json
+  protocol-30/evidence/live/testnet/captures/get-health.json
   protocol-30/evidence/live/testnet/captures/get-version-info.json
-Records: 3
+Records: 7
+  p30-rpc-fee-stats-shape: matched
+  p30-rpc-get-latest-ledger-protocol-30: matched
   p30-rpc-get-ledgers-bounded-page: matched
   p30-rpc-get-transactions-bounded-page: matched
+  p30-rpc-health-shape: matched
+  p30-rpc-network: matched
   p30-rpc-version-info-protocol-30: matched
 OK: the captures and the records are written
