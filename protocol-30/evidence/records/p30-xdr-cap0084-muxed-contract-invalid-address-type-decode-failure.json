@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p30-xdr-cap0084-muxed-contract-invalid-address-type-decode-failure",
+  "fixtureSha256": "e7fb593f6621c9b04360457291513ca9ef156699109cd9b83e47d892af5b7ea9",
+  "method": "structural",
+  "checkedAt": "2026-12-23T08:28:03Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "29753c706e789a4143c5cde7a878ffa718fbfd1c"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

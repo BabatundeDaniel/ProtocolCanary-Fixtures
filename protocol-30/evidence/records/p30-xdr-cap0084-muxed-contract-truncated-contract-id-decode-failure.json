@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p30-xdr-cap0084-muxed-contract-truncated-contract-id-decode-failure",
+  "fixtureSha256": "5cb2a3bb9be1d342aadf462dc278e067d819a37fb84282cb4bec8dbff098cbb9",
+  "method": "structural",
+  "checkedAt": "2026-12-23T08:28:03Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "29753c706e789a4143c5cde7a878ffa718fbfd1c"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

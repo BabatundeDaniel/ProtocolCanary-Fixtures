@@ -1,0 +1,36 @@
+# Protocol 30 / CAP-84: a muxed-contract address nested inside ScVal::Vec round-trips.
+#
+# What this tests: recursive ScVal serialization when an SC_ADDRESS_TYPE_MUXED_CONTRACT
+# address appears as an element inside ScVal::Vec. Wire layout (60 bytes):
+#   - bytes 0..4:   SCV_VEC = 16
+#   - bytes 4..8:   SCVec present flag = 1 (Some)
+#   - bytes 8..12:  vec element count = 1
+#   - bytes 12..60: ScVal::Address(ScAddress::MuxedContract {
+#                     id: 0x0102030405060708,
+#                     contract_id: ContractId(Hash([0x22; 32])),
+#                   })
+#
+# Expected result: kind = "roundtrip"; decoding with tests/scval_xdr.py produces
+# ("vec", [("address", {"type": "muxed-contract", "id": 0x0102030405060708,
+# "contract_id": b"\x22" * 32})]) and re-encoding reproduces value_base64
+# byte-for-byte.
+#
+# All bytes are deterministic synthetic sentinels, not a captured or deployed
+# contract address. This offline XDR vector proves wire serialization only, not
+# Soroban execution, host behavior, or live-network evidence.
+#
+# CAP-84: https://github.com/stellar/stellar-protocol/blob/1ae39233055a0fb94bb737650a39ede8d77d924c/core/cap-0084.md
+# Generated XDR types at stellar/rs-stellar-xdr tag v30.0.0:
+# https://github.com/stellar/rs-stellar-xdr/blob/v30.0.0/src/generated/sc_address.rs
+# https://github.com/stellar/rs-stellar-xdr/blob/v30.0.0/src/generated/muxed_contract.rs
+
+id = "p30-xdr-cap0084-scval-vec-muxed-contract"
+protocol = 30
+surface = "xdr"
+category = "cap-0084"
+description = "A ScVal::Vec containing a CAP-84 muxed contract address round-trips byte-for-byte"
+source_reference = "https://github.com/stellar/stellar-protocol/blob/1ae39233055a0fb94bb737650a39ede8d77d924c/core/cap-0084.md"
+
+type = "ScVal"
+kind = "roundtrip"
+value_base64 = "AAAAEAAAAAEAAAABAAAAEgAAAAUBAgMEBQYHCCIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIi"

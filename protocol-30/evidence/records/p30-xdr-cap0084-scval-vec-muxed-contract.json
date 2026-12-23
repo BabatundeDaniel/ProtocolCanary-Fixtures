@@ -1,0 +1,13 @@
+{
+  "verificationVersion": 1,
+  "fixtureId": "p30-xdr-cap0084-scval-vec-muxed-contract",
+  "fixtureSha256": "8a8cd51988cdfc64dfa8d6d72cd344a5e6e47aa10cb54e59dec8368c05aaaeae",
+  "method": "structural",
+  "checkedAt": "2026-12-23T08:28:03Z",
+  "verifier": {
+    "name": "protocolcanary-fixtures-validate",
+    "version": "29753c706e789a4143c5cde7a878ffa718fbfd1c"
+  },
+  "outcome": "matched",
+  "evidenceRef": null
+}

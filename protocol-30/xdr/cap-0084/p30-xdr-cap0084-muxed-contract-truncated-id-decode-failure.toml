@@ -1,0 +1,32 @@
+# Protocol 30 / CAP-84: a truncated MuxedContract id field is rejected.
+#
+# Malformation rule: the first 12 bytes of the 48-byte encoding of
+# p30-xdr-cap0084-muxed-contract-address-roundtrip (built from the pinned
+# stellar-xdr 30.0.0 Rust definitions). The prefix holds SCV_ADDRESS = 18
+# (bytes 0..4), the valid discriminant SC_ADDRESS_TYPE_MUXED_CONTRACT = 5
+# (bytes 4..8), and only 4 of the 8 big-endian bytes of MuxedContract.id
+# (bytes 8..12), truncating inside the uint64 id field at byte boundary 12.
+#
+# Expected result: kind = "decode-failure"; decoding must fail with an
+# unexpected-end-of-input truncation error while reading the 8-byte uint64 id,
+# and restoring the remaining 36 bytes must decode and round-trip byte-for-byte.
+#
+# All bytes are synthetic structural sentinels, not a captured or deployed
+# contract address. This offline structural vector proves XDR truncation
+# rejection only, not host behavior, live-node acceptance, or consensus validity.
+#
+# CAP-84: https://github.com/stellar/stellar-protocol/blob/1ae39233055a0fb94bb737650a39ede8d77d924c/core/cap-0084.md
+# Generated XDR types at stellar/rs-stellar-xdr tag v30.0.0:
+# https://github.com/stellar/rs-stellar-xdr/blob/v30.0.0/src/generated/sc_address.rs
+# https://github.com/stellar/rs-stellar-xdr/blob/v30.0.0/src/generated/muxed_contract.rs
+
+id = "p30-xdr-cap0084-muxed-contract-truncated-id-decode-failure"
+protocol = 30
+surface = "xdr"
+category = "cap-0084"
+description = "A ScVal::Address(SC_ADDRESS_TYPE_MUXED_CONTRACT) truncated at byte 12 inside MuxedContract.id is rejected"
+source_reference = "https://github.com/stellar/stellar-protocol/blob/1ae39233055a0fb94bb737650a39ede8d77d924c/core/cap-0084.md"
+
+type = "ScVal"
+kind = "decode-failure"
+value_base64 = "AAAAEgAAAAUBAgME"
