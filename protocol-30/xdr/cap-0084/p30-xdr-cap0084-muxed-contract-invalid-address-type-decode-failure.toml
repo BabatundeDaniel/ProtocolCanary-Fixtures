@@ -1,0 +1,37 @@
+# Protocol 30 / CAP-84: an unassigned SCAddressType discriminant is rejected.
+#
+# CAP-84 extends SCAddressType with SC_ADDRESS_TYPE_MUXED_CONTRACT = 5, so 6 is
+# the first unassigned value in the pinned stellar/rs-stellar-xdr v30.0.0
+# ScAddress definition.
+#
+# Malformation rule: the 48-byte encoding of
+# p30-xdr-cap0084-muxed-contract-address-roundtrip (built from the pinned
+# stellar-xdr 30.0.0 Rust definitions) with exactly one change: the 4-byte
+# SCAddressType discriminant at offset 4 (bytes 4..8) is set from
+# SC_ADDRESS_TYPE_MUXED_CONTRACT (5) to 6. Every other byte (SCV_ADDRESS = 18,
+# uint64 id = 0x0102030405060708, and 32-byte contractId = [0x22; 32]) is
+# unchanged, so the invalid discriminant is the sole defect.
+#
+# Expected result: kind = "decode-failure"; decoding must fail because
+# SCAddressType 6 has no arm, and restoring bytes 4..8 to 5 must decode and
+# round-trip byte-for-byte.
+#
+# All bytes are synthetic structural sentinels, not a captured or deployed
+# contract address. This offline structural vector proves XDR rejection only,
+# not host behavior, live-node acceptance, or consensus validity.
+#
+# CAP-84: https://github.com/stellar/stellar-protocol/blob/1ae39233055a0fb94bb737650a39ede8d77d924c/core/cap-0084.md
+# Generated XDR types at stellar/rs-stellar-xdr tag v30.0.0:
+# https://github.com/stellar/rs-stellar-xdr/blob/v30.0.0/src/generated/sc_address.rs
+# https://github.com/stellar/rs-stellar-xdr/blob/v30.0.0/src/generated/muxed_contract.rs
+
+id = "p30-xdr-cap0084-muxed-contract-invalid-address-type-decode-failure"
+protocol = 30
+surface = "xdr"
+category = "cap-0084"
+description = "A ScVal::Address whose SCAddressType discriminant is 6, the first value CAP-84 does not assign, is rejected"
+source_reference = "https://github.com/stellar/stellar-protocol/blob/1ae39233055a0fb94bb737650a39ede8d77d924c/core/cap-0084.md"
+
+type = "ScVal"
+kind = "decode-failure"
+value_base64 = "AAAAEgAAAAYBAgMEBQYHCCIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIi"

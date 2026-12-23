@@ -1,0 +1,1 @@
+- Add three Protocol 30 CAP-84 `ScVal` `decode-failure` fixtures covering unassigned `SCAddressType` discriminant (`6`), truncated `MuxedContract.id`, and truncated `MuxedContract.contractId` (#702), plus two roundtrip fixtures for `SC_ADDRESS_TYPE_MUXED_CONTRACT` nested inside `ScVal::Vec` and `ScVal::Map` (#703), along with focused tests and structural evidence records.
