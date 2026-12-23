@@ -105,9 +105,7 @@ class Cap84ScValCollectionTests(unittest.TestCase):
         self.assertEqual(raw[4:8], (1).to_bytes(4, "big"))
         self.assertEqual(raw[8:12], (1).to_bytes(4, "big"))
         self.assertEqual(raw[12:16], scval_xdr.SCV_ADDRESS.to_bytes(4, "big"))
-        self.assertEqual(
-            raw[16:20], scval_xdr.SC_ADDRESS_TYPE_MUXED_CONTRACT.to_bytes(4, "big")
-        )
+        self.assertEqual(raw[16:20], scval_xdr.SC_ADDRESS_TYPE_MUXED_CONTRACT.to_bytes(4, "big"))
         self.assertEqual(raw[20:28], VEC_MUXED_ID.to_bytes(8, "big"))
         self.assertEqual(raw[28:60], VEC_CONTRACT_ID)
 
@@ -134,9 +132,7 @@ class Cap84ScValCollectionTests(unittest.TestCase):
         self.assertEqual(raw[16:20], len(MAP_KEY).to_bytes(4, "big"))
         self.assertEqual(raw[20:24], MAP_KEY.encode("ascii"))
         self.assertEqual(raw[24:28], scval_xdr.SCV_ADDRESS.to_bytes(4, "big"))
-        self.assertEqual(
-            raw[28:32], scval_xdr.SC_ADDRESS_TYPE_MUXED_CONTRACT.to_bytes(4, "big")
-        )
+        self.assertEqual(raw[28:32], scval_xdr.SC_ADDRESS_TYPE_MUXED_CONTRACT.to_bytes(4, "big"))
         self.assertEqual(raw[32:40], MAP_MUXED_ID.to_bytes(8, "big"))
         self.assertEqual(raw[40:72], MAP_CONTRACT_ID)
 
